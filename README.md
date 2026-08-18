@@ -16,14 +16,17 @@ A desktop creator studio application built with Python, Eel, and Bootstrap 5 to 
 ### Prerequisites
 
 Ensure your machine is running Python 3.10 or higher along with a valid Google Chrome installation.
+- Windows Note: When running the Python installer, make sure to check the box "Add python.exe to PATH".
 
 ### Installation
 
 1. Clone this repository workspace:
-https://github.com/enzocrnt/instagram-dump-automation
+git clone https://github.com/enzocrnt/instagram-dump-automation
+cd instagram-dump-automation
 
 2. Install the application layout dependencies:
 pip install eel selenium
+(Or run: python -m pip install eel selenium / py -m pip install eel selenium)
 
 ### Execution
 
