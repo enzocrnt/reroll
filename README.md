@@ -20,8 +20,7 @@ Ensure your machine is running Python 3.10 or higher along with a valid Google C
 ### Installation
 
 1. Clone this repository workspace:
-git clone https://github.com/your-username/your-repo-name.git
-cd your-repo-name
+https://github.com/enzocrnt/instagram-dump-automation
 
 2. Install the application layout dependencies:
 pip install eel selenium
