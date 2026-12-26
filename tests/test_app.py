@@ -59,8 +59,10 @@ def batch(tmp_path, monkeypatch, make_media):
 
 def test_photos_are_sent_whole_and_videos_can_be_skipped_through(batch):
     photo, video = (media["name"] for media in batch["media"])
+    number = next(item["id"] for item in app.studio.pick(None, include_queued=True) if item["kind"] == "photo")
     past_the_end = {"HTTP_RANGE": "bytes=99999999-"}
-    for path in ("/thumbnail/1", "/preview/1", f"/batch/thumbnail/{batch['key']}/{photo}", f"/batch/preview/{batch['key']}/{photo}"):
+    in_batch = [f"/batch/{size}/{batch['key']}/{photo}" for size in ("thumbnail", "preview")]
+    for path in (f"/thumbnail/{number}", f"/preview/{number}", *in_batch):
         status, headers, body = request(path, **past_the_end)
         assert status == 200 and body[:2] == b"\xff\xd8" and "Accept-Ranges" not in headers
     status, _, body = request(f"/batch/media/{batch['key']}/{video}", HTTP_RANGE="bytes=0-3")

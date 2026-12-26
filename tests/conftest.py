@@ -37,3 +37,11 @@ def make_media():
         return path
 
     return make
+
+
+def pytest_terminal_summary(terminalreporter):
+    """On GitHub, show why a test failed on the run's page, not only in its log."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        for report in terminalreporter.stats.get("failed", []) + terminalreporter.stats.get("error", []):
+            reason = report.longreprtext[-900:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+            terminalreporter.write_line(f"::error title={report.nodeid.split('::')[-1]}::{reason}")
