@@ -13,13 +13,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 def make_media():
     """Create a small file with a known modified date. Photos are real images."""
 
-    def make(path, day="2024-01-01", exif_day=None, color="navy"):
+    def make(path, day="2024-01-01", exif_day=None, color="navy", camera=None, time="12:00:00"):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".heic"}:
             exif = Image.Exif()
             if exif_day:
-                exif.get_ifd(0x8769)[0x9003] = exif_day.replace("-", ":") + " 12:00:00"
+                exif.get_ifd(0x8769)[0x9003] = exif_day.replace("-", ":") + " " + time
+            if camera:
+                exif[0x0110] = camera
             Image.new("RGB", (64, 48), color).save(path, exif=exif)
         else:
             path.write_bytes(b"not a real video " + path.name.encode())

@@ -15,6 +15,7 @@
         <span class="tag" id="demoTag" hidden>Demo</span>
         <span class="muted small" id="scanStatus" role="status"></span>
         <button class="button quiet" id="rescanButton" type="button">Rescan</button>
+        <button class="button quiet" id="clocksButton" type="button" hidden>Camera clocks</button>
         <button class="button quiet" id="settingsButton" type="button">Settings</button>
     </header>
 
@@ -92,6 +93,19 @@
         </form>
     </dialog>
 
+    <dialog id="clocksDialog" aria-labelledby="clocksTitle">
+        <form id="clocksForm" novalidate>
+            <h2 id="clocksTitle">Camera clocks</h2>
+            <p class="muted">If a camera's clock was wrong, add or subtract time so its files appear on the right day. Your files aren't changed.</p>
+            <div id="cameras"></div>
+            <p class="error" id="clocksError" role="alert"></p>
+            <div class="actions end">
+                <button class="button" id="clocksCancel" type="button">Cancel</button>
+                <button class="button primary" type="submit">Save clocks</button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog id="confirmDialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
         <form method="dialog">
             <h2 id="confirmTitle"></h2>
@@ -104,6 +118,20 @@
     </dialog>
 
     <div class="toast" id="toast" role="status"></div>
+
+    <template id="cameraTemplate">
+        <fieldset class="camera">
+            <legend></legend>
+            <img alt="" hidden>
+            <div>
+                <div class="camera-fields">
+                    <label>Days <input type="number" step="1" data-unit="days"></label>
+                    <label>Hours <input type="number" step="1" data-unit="hours"></label>
+                </div>
+                <p class="muted small"></p>
+            </div>
+        </fieldset>
+    </template>
 
     <template id="batchTemplate">
         <article class="batch">

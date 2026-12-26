@@ -134,6 +134,7 @@ function watchScan() {
             return;
         }
         await loadCalendar();
+        $('clocksButton').hidden = !(await call('get_cameras')).length;
         const total = Object.values(calendar).reduce((sum, count) => sum + count, 0);
         $('scanStatus').textContent = !state.sourceConnected ? '' : scan.error || `${files(total)} ready`
             + (state.heicSupported ? '' : ' · HEIC photos are skipped until pillow-heif is installed');
@@ -150,12 +151,81 @@ async function loadCalendar() {
         renderDeck();
         return;
     }
-    if (!day) {
+    if (!calendar[day]) {
         const remembered = localStorage.getItem('day');
         day = calendar[remembered] ? remembered : days[days.length - 1];
     }
     renderDate();
     if (!deck.length) await pick();
+}
+
+// Camera clocks
+
+const HOUR = 60 * 60 * 1000;
+
+/** Recorded times have no time zone, so they are handled as UTC to avoid shifting them. */
+function describeTime(recordedAt, hours) {
+    return new Date(Date.parse(`${recordedAt}Z`) + hours * HOUR).toLocaleString('en-US', {
+        timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+    });
+}
+
+function createCamera(camera) {
+    const card = $('cameraTemplate').content.firstElementChild.cloneNode(true);
+    const [days, hours] = card.querySelectorAll('input');
+    card.dataset.camera = camera.camera;
+    card.querySelector('legend').textContent = `${camera.camera} · ${files(camera.total)}`;
+    days.value = Math.trunc(camera.hours / 24);
+    hours.value = camera.hours % 24;
+    if (camera.kind === 'photo') {
+        const image = card.querySelector('img');
+        image.src = `/thumbnail/${camera.id}`;
+        image.hidden = false;
+        image.addEventListener('error', () => { image.hidden = true; });
+    }
+    const update = () => {
+        const correction = readCorrection(card);
+        const recorded = describeTime(camera.recorded_at, 0);
+        card.querySelector('p').textContent = Number.isInteger(correction)
+            ? `${camera.name} was recorded ${recorded}` + (correction ? ` and will count as ${describeTime(camera.recorded_at, correction)}.` : '.')
+            : 'Enter whole numbers. Use a minus sign to subtract.';
+    };
+    card.addEventListener('input', update);
+    update();
+    return card;
+}
+
+function readCorrection(card) {
+    const [days, hours] = [...card.querySelectorAll('input')].map(input =>
+        input.validity.badInput ? NaN : Number(input.value));
+    return days * 24 + hours;
+}
+
+async function openClocks() {
+    const cameras = await call('get_cameras');
+    $('clocksError').textContent = '';
+    $('cameras').replaceChildren(...cameras.map(createCamera));
+    $('clocksDialog').showModal();
+}
+
+async function saveClocks(event) {
+    event.preventDefault();
+    const corrections = Object.fromEntries(
+        [...$('cameras').children].map(card => [card.dataset.camera, readCorrection(card)]));
+    if (!Object.values(corrections).every(Number.isInteger)) {
+        $('clocksError').textContent = 'Enter whole days and hours.';
+        return;
+    }
+    try {
+        await call('save_clock_corrections', corrections);
+    } catch (error) {
+        $('clocksError').textContent = error.message;
+        return;
+    }
+    $('clocksDialog').close();
+    deck = [];
+    await loadCalendar();
+    toast('Camera clocks saved.');
 }
 
 // Date
@@ -477,6 +547,9 @@ $('foldersDialog').addEventListener('cancel', event => { if (!state.configured) 
 $('foldersDialog').addEventListener('close', () => { if (!state.configured) openFoldersIfNeeded(); });
 $('foldersForm').addEventListener('submit', saveFolders);
 document.querySelectorAll('[data-browse]').forEach(button => button.addEventListener('click', handle(browse)));
+$('clocksButton').addEventListener('click', handle(openClocks));
+$('clocksCancel').addEventListener('click', () => $('clocksDialog').close());
+$('clocksForm').addEventListener('submit', handle(saveClocks));
 $('rescanButton').addEventListener('click', handle(rescan));
 $('reconnectButton').addEventListener('click', handle(reconnect));
 $('previousDay').addEventListener('click', handle(() => goTo(previousDay())));

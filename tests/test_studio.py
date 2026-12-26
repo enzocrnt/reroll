@@ -128,3 +128,17 @@ def test_only_one_upload_runs_and_its_batch_is_protected(studio):
 def test_demo_mode_never_uploads(tmp_path):
     with pytest.raises(StudioError, match="demo"):
         Studio(tmp_path, demo=True).start_upload("STAGED_01-01-2024")
+
+
+def test_clock_correction_survives_rescans(tmp_path, make_media):
+    make_media(tmp_path / "source" / "DSC1.jpg", exif_day="2024-05-07", time="22:00:00", camera="ZV-E10")
+    app = Studio(tmp_path / "data")
+    app.save_folders(str(tmp_path / "source"), str(tmp_path / "destination"))
+    wait_until(lambda: not app.scan_status()["running"])
+    app.save_clock_corrections({"ZV-E10": 7})
+    assert app.calendar() == {"2024-05-08": 1}
+    make_media(tmp_path / "source" / "DSC2.jpg", exif_day="2024-05-07", time="23:00:00", camera="ZV-E10")
+    app.start_scan()
+    wait_until(lambda: not app.scan_status()["running"])
+    assert app.calendar() == {"2024-05-08": 2}
+    assert app.cameras()[0]["hours"] == 7

@@ -102,6 +102,16 @@ def get_calendar():
 
 
 @expose
+def get_cameras():
+    return in_background(studio.cameras)
+
+
+@expose
+def save_clock_corrections(corrections):
+    in_background(studio.save_clock_corrections, corrections)
+
+
+@expose
 def pick_media(day, kind, count, exclude_ids, include_posted):
     return in_background(studio.pick, day, kind, count, exclude_ids, include_posted)
 

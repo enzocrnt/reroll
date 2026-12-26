@@ -83,6 +83,7 @@ class Studio:
         try:
             self._import_posted_batches()
             self.index.scan(source, progress, cancelled=lambda: not is_current())
+            self.index.correct_clocks(source, self.config.clock_corrections)
         except ScanCancelled:
             return
         except SourceUnavailable:
@@ -102,6 +103,23 @@ class Studio:
 
     def scan_status(self):
         return dict(self._scan)
+
+    def cameras(self):
+        """Cameras found in the source, each with its clock correction in hours."""
+        if not self.config.is_complete:
+            return []
+        corrections = self.config.clock_corrections
+        return [
+            {**camera, "hours": corrections.get(camera["camera"], 0)}
+            for camera in self.index.cameras(self.config.source_dir)
+        ]
+
+    def save_clock_corrections(self, corrections):
+        """Re-sort files by corrected time. Only the index changes, never the files."""
+        self._require_folders(source=False, destination=False)
+        # Keep corrections for cameras that aren't in this source folder.
+        self.config.update_clock_corrections({**self.config.clock_corrections, **corrections})
+        self.index.correct_clocks(self.config.source_dir, self.config.clock_corrections)
 
     def calendar(self):
         return self.index.calendar(self.config.source_dir) if self.config.is_complete else {}

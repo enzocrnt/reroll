@@ -4,6 +4,8 @@ import json
 import os
 import tempfile
 
+MAX_CORRECTION_HOURS = 50 * 366 * 24
+
 
 class ConfigError(Exception):
     """A folder choice that can't be used. The message is shown in the app."""
@@ -14,12 +16,14 @@ class Config:
         self.path = str(path)
         self.source_dir = ""
         self.destination_dir = ""
+        self.clock_corrections = {}  # {"camera model": hours to add}
         try:
             with open(self.path, encoding="utf-8") as file:
                 saved = json.load(file)
             self.source_dir = str(saved.get("source_dir") or "")
             self.destination_dir = str(saved.get("vault_dir") or "")
-        except (OSError, ValueError, AttributeError):
+            self.clock_corrections = _clean_corrections(saved.get("clock_corrections") or {})
+        except (OSError, ValueError, AttributeError, ConfigError):
             pass
 
     @property
@@ -32,11 +36,33 @@ class Config:
         _check_source(source_dir)
         _check_separate(source_dir, destination_dir)
         _check_destination(destination_dir)
+        self._save(source_dir, destination_dir, self.clock_corrections)
+
+    def update_clock_corrections(self, corrections):
+        self._save(self.source_dir, self.destination_dir, _clean_corrections(corrections))
+
+    def _save(self, source_dir, destination_dir, corrections):
+        settings = {
+            "source_dir": source_dir,
+            "vault_dir": destination_dir,
+            "clock_corrections": corrections,
+        }
         temporary = self.path + ".tmp"
         with open(temporary, "w", encoding="utf-8") as file:
-            json.dump({"source_dir": source_dir, "vault_dir": destination_dir}, file, indent=4)
+            json.dump(settings, file, indent=4)
         os.replace(temporary, self.path)
         self.source_dir, self.destination_dir = source_dir, destination_dir
+        self.clock_corrections = corrections
+
+
+def _clean_corrections(corrections):
+    cleaned = {}
+    for camera, hours in corrections.items():
+        if isinstance(hours, bool) or not isinstance(hours, int) or abs(hours) > MAX_CORRECTION_HOURS:
+            raise ConfigError("Enter whole days and hours, up to 50 years.")
+        if hours:
+            cleaned[str(camera)] = hours
+    return cleaned
 
 
 def _clean(path):
