@@ -20,9 +20,8 @@ Desktop.ini
 web/staging/*
 !web/staging/.gitkeep
 
-# Sensitive Selenium automated browser data profiles
-database/selenium_chrome_profile/
-database/tracker.db
+# Local data: browser profile (contains a login session), media index, thumbnails
+database/
 
 # VS Code environment preferences
 .vscode/
