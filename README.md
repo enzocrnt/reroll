@@ -18,7 +18,7 @@ I had years of phone photos on an external drive and wanted to post them one day
 - **Instant rerolls.** Lock the photos you like and reroll the rest.
 - **Your order.** Drag photos, or move them with Alt + arrow keys.
 - **Skips what you've posted**, and jumps over days with no photos.
-- **Safe with your files.** Originals are only read and copied. Removed batches go to the Recycle Bin or Trash.
+- **Safe with your files.** Originals are only read and copied. Removed batches go to the Recycle Bin or Trash when it can hold them.
 - **Honest upload results.** If Instagram doesn't confirm a post, the app says so instead of assuming it worked.
 - **Fixes wrong camera clocks.** Add or subtract time for one camera, and its files move to the right day. The files themselves aren't changed.
 - **iPhone photos.** HEIC files are converted to JPEG for posting.
@@ -104,6 +104,10 @@ The uploader tests run real Chrome against a local stand-in page. They never con
 - A clock correction applies to all files from that camera, not to a range of dates.
 
 This project isn't affiliated with Instagram or Meta.
+
+## Releases
+
+See the [changelog](CHANGELOG.md). To publish a version, update `reroll/__init__.py` and `CHANGELOG.md`, then push a matching tag such as `v3.0.0`.
 
 ## License
 
