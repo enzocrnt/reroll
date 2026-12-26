@@ -1,7 +1,7 @@
 import json
 import re
 
-from tools.build_site import build
+from tools.build_site import ROOT, build
 
 
 def test_site_and_demo_are_complete(tmp_path, monkeypatch):
@@ -21,7 +21,7 @@ def test_site_and_demo_are_complete(tmp_path, monkeypatch):
 def test_demo_backend_has_every_function_the_interface_calls(tmp_path):
     site = tmp_path / "site"
     build(site)
-    script = (site / "demo" / "script.js").read_text("utf-8")
+    script = "".join(path.read_text("utf-8") for path in (ROOT / "reroll" / "web").glob("*.js"))
     backend = (site / "demo" / "backend.js").read_text("utf-8")
     called = set(re.findall(r"call\('(\w+)'", script)) - {"save_folders", "choose_folder"}
     assert len(called) > 10

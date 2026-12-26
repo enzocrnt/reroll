@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="loading" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,67 +7,267 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <script src="eel.js"></script>
-    <script src="script.js" type="module"></script>
+    <script src="main.js" type="module"></script>
 </head>
 <body>
-    <header class="topbar">
-        <img src="icon.svg" alt="" width="28" height="28">
-        <h1>Reroll</h1>
-        <span class="tag" id="demoTag" hidden>Demo</span>
-        <span class="muted small" id="scanStatus" role="status"></span>
-        <button class="button quiet" id="rescanButton" type="button">Rescan</button>
-        <button class="button quiet" id="clocksButton" type="button" hidden>Camera clocks</button>
-        <button class="button quiet" id="settingsButton" type="button">Settings</button>
-    </header>
+    <svg hidden fill="none" stroke="currentColor">
+        <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01" stroke-width="2.6"/></symbol>
+        <symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4 8-4ZM4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></symbol>
+        <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></symbol>
+        <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+        <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+        <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+        <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.8a6.5 6.5 0 0 1 11.6 0"/></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20 4.5 12.6a5 5 0 1 1 7.5-6.5 5 5 0 1 1 7.5 6.5Z"/></symbol>
+        <symbol id="i-comment" viewBox="0 0 24 24"><path d="M3 20l1.3-3.9A8.5 8.5 0 1 1 8 19.2Z"/></symbol>
+        <symbol id="i-send" viewBox="0 0 24 24"><path d="M10 14 21 3 14.5 21 10 14 3 9.5Z"/></symbol>
+        <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M18 21l-6-4-6 4V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 5h5l2.5 3H20v11H4Z"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+        <symbol id="i-copies" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+        <symbol id="i-photo" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M15 9v.01M4 16l4.5-4.5L16 19M14 14l2-2 4 4"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5 7.5L4 9M4 4v5h5M4 13a8 8 0 0 0 15 3.5l1-1.5M20 20v-5h-5"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3"/></symbol>
+        <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11.5V16"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    </svg>
 
-    <div class="banner" id="folderWarning" role="alert" hidden>
-        <span id="folderWarningText"></span>
-        <button class="button quiet" id="reconnectButton" type="button">Check again</button>
-    </div>
+    <aside class="sidebar">
+        <div class="brand"><img src="icon.svg" alt="" width="30" height="30"><h1>Reroll</h1><span class="tag" id="demoTag" hidden>Demo</span></div>
+        <nav aria-label="Pages">
+            <button type="button" data-go="create"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg><span>Create</span></button>
+            <button type="button" data-go="queue"><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg><span>Queue</span><b class="count-badge" id="queueCount" hidden></b></button>
+            <button type="button" data-go="posted"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>Posted</span></button>
+            <button type="button" data-go="calendar"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>Calendar</span></button>
+            <button type="button" data-go="settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
+        </nav>
+        <p class="muted small" id="scanStatus" role="status"></p>
+    </aside>
 
-    <main class="workspace">
-        <section class="panel" aria-labelledby="deckTitle">
-            <div class="panel-header">
-                <h2 id="deckTitle">Choose photos</h2>
-                <span class="muted small" id="dayTotal"></span>
+    <main>
+        <div class="banner warning" id="folderWarning" role="alert" hidden>
+            <span id="folderWarningText"></span>
+            <button class="button" id="reconnectButton" type="button">Check again</button>
+        </div>
+        <button class="banner uploading" id="uploadBar" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span id="uploadText"></span></button>
+
+        <section data-page="create" aria-label="Create">
+            <div class="banner editing" id="editBanner" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                <div>
+                    <h2 id="editTitle" tabindex="-1"></h2>
+                    <p class="muted small">Drag to rearrange. Tap a photo to unlock it, then Reroll replaces it.</p>
+                </div>
             </div>
-
-            <div class="controls">
-                <button class="button icon" id="previousDay" type="button" aria-label="Previous day with photos" title="Previous day with photos">◀</button>
-                <label class="field">Year <select id="yearSelect"></select></label>
-                <label class="field">Month <select id="monthSelect"></select></label>
-                <label class="field">Day <select id="daySelect"></select></label>
-                <button class="button icon" id="nextDay" type="button" aria-label="Next day with photos" title="Next day with photos">▶</button>
-                <label class="field">Show
-                    <select id="kindSelect">
-                        <option value="all">Photos and videos</option>
-                        <option value="photo">Photos only</option>
-                        <option value="video">Videos only</option>
-                    </select>
-                </label>
-                <label class="field">Files <select id="countSelect"></select></label>
-                <label class="check"><input type="checkbox" id="includePosted"> Include posted</label>
-            </div>
-
-            <ul class="grid" id="grid" aria-label="Selected files"></ul>
-            <p class="empty" id="gridMessage" hidden></p>
-            <p class="muted small" id="gridHint">Click to lock a file so rerolls keep it. Drag to reorder, or press Alt + arrow keys.</p>
-
-            <div class="actions">
-                <button class="button" id="rerollButton" type="button">Reroll</button>
-                <button class="button primary" id="saveButton" type="button">Save to queue</button>
+            <div class="layout" id="createLayout">
+                <div class="panel">
+                    <div class="controls">
+                        <div class="segments" id="periods" role="group" aria-label="Time period"></div>
+                        <div class="row">
+                            <button class="button square" id="previousPeriod" type="button" aria-label="Previous with photos" title="Previous with photos"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+                            <button class="button period" id="periodButton" type="button" title="Choose a date"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span id="periodLabel"></span></button>
+                            <button class="button square" id="nextPeriod" type="button" aria-label="Next with photos" title="Next with photos"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+                        </div>
+                        <div class="row">
+                            <select id="kindSelect" aria-label="Media type">
+                                <option value="all">All media</option>
+                                <option value="photo">Photos</option>
+                                <option value="video">Videos</option>
+                            </select>
+                            <select id="countSelect" aria-label="Number of files"></select>
+                            <button class="button" id="optionsButton" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Options</button>
+                        </div>
+                    </div>
+                    <ul class="grid" id="grid" aria-label="Selected files"></ul>
+                    <p class="empty" id="gridMessage" hidden></p>
+                    <div class="grid-footer muted small" id="gridFooter"><span id="gridHint" aria-live="polite"></span><span id="periodTotal"></span></div>
+                    <div class="deck-actions">
+                        <button class="button" id="undoButton" type="button"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+                        <button class="button primary wide" id="rerollButton" type="button"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>Reroll</button>
+                        <button class="button" id="cancelEdit" type="button" hidden>Cancel</button>
+                        <button class="button wide" id="saveButton" type="button">Save to queue</button>
+                    </div>
+                </div>
+                <div class="panel post" id="createPreview"></div>
             </div>
         </section>
 
-        <section class="panel" aria-labelledby="queueTitle">
-            <div class="panel-header">
-                <h2 id="queueTitle">Queue</h2>
-                <span class="muted small" id="queueTotal"></span>
+        <section data-page="queue" aria-labelledby="queueTitle" hidden>
+            <div class="layout" id="queueLayout">
+                <div class="panel">
+                    <div class="panel-header"><h2 id="queueTitle">Queue</h2><span class="muted small" id="queueTotal"></span></div>
+                    <div class="queue" id="queueList"></div>
+                    <div class="empty" id="queueMessage">
+                        <p>Nothing is waiting. Choose photos and save them to your queue.</p>
+                        <button class="button primary" id="queueCreate" type="button"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>Create a set</button>
+                    </div>
+                </div>
+                <div class="panel post" id="queuePreview"></div>
             </div>
-            <div class="queue" id="queue"></div>
-            <p class="empty" id="queueMessage">No batches yet. Choose photos and save them to the queue.</p>
+        </section>
+
+        <section data-page="posted" aria-labelledby="postedTitle" hidden>
+            <div class="layout" id="postedLayout">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2 id="postedTitle">Posted</h2><span class="muted small" id="postedTotal"></span>
+                        <select id="postedYear" aria-label="Year"></select>
+                    </div>
+                    <div class="posts" id="postedGrid"></div>
+                    <p class="empty" id="postedMessage">Batches you post will appear here.</p>
+                </div>
+                <div class="panel post" id="postedSide">
+                    <div id="postedPreview"></div>
+                    <p class="muted small" id="postedInfo"></p>
+                    <button class="button" id="postedFolder" type="button"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Open folder</button>
+                </div>
+            </div>
+        </section>
+
+        <section data-page="calendar" aria-label="Calendar" hidden>
+            <div class="layout" id="calendarLayout">
+                <div class="panel calendar">
+                    <div id="calendarMonth"></div>
+                    <div class="grid-footer"><span class="muted small legend"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Already posted from this day</span>
+                        <button class="button" id="wholeMonth" type="button">Use whole month</button></div>
+                </div>
+                <div class="panel" id="calendarDay" aria-live="polite">
+                    <h2 id="dayTitle"></h2>
+                    <p class="muted small" id="dayInfo"></p>
+                    <div class="samples" id="daySamples"></div>
+                    <button class="button primary" id="createFromDay" type="button"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>Create from this day</button>
+                </div>
+            </div>
+            <p class="panel empty" id="calendarMessage" hidden>Your days with photos will appear here after the first scan.</p>
+        </section>
+
+        <section class="settings" data-page="settings" aria-label="Settings" hidden>
+            <div class="panel">
+                <h2>Folders</h2>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg>
+                    <div><h3>Source folder</h3><p class="muted small" id="sourceText"></p></div>
+                    <button class="button" type="button" data-change-folders aria-label="Change source folder">Change</button>
+                </div>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+                    <div><h3>Destination folder</h3><p class="muted small" id="destinationText"></p></div>
+                    <button class="button" type="button" data-change-folders aria-label="Change destination folder">Change</button>
+                </div>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>
+                    <div><h3>Photo library</h3><p class="muted small" id="libraryText"></p></div>
+                    <button class="button" id="rescanButton" type="button">Rescan</button>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>Preferences</h2>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+                    <div><h3>Theme</h3><p class="muted small">Follow your computer, or choose one.</p></div>
+                    <div class="segments" role="group" aria-label="Theme"><button class="segment" type="button" data-theme-choice="system">System</button><button class="segment" type="button" data-theme-choice="light">Light</button><button class="segment" type="button" data-theme-choice="dark">Dark</button></div>
+                </div>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+                    <div><h3>Create options</h3><p class="muted small">Time periods, photo picking and preview.</p></div>
+                    <button class="button" id="optionsFromSettings" type="button" aria-label="Edit Create options">Edit</button>
+                </div>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+                    <div><h3>Camera clocks</h3><p class="muted small">Fix a camera that was set to the wrong time.</p></div>
+                    <button class="button" id="clocksButton" type="button" aria-label="Edit camera clocks">Edit</button>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>Help</h2>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>
+                    <div><h3>Activity log</h3><p class="muted small">Recent scans, posts and errors.</p></div>
+                    <button class="button" id="activityButton" type="button" aria-label="View activity log">View</button>
+                </div>
+                <div class="setting">
+                    <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+                    <div><h3>About Reroll</h3><p class="muted small" id="versionText"></p></div>
+                    <a class="button" href="https://enzocrnt.github.io/reroll/" target="_blank" rel="noopener">Website</a>
+                </div>
+            </div>
         </section>
     </main>
+
+    <div class="popup" id="savedPopup" role="status" hidden>
+        <div class="popup-text"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div><b id="savedTitle"></b><p class="muted small">Ready to check the caption and post.</p></div>
+            <button class="plain" id="closeSaved" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+        <div class="popup-actions">
+            <button class="button" id="keepCreating" type="button">Keep creating</button>
+            <button class="button primary" id="viewQueue" type="button">View queue<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+    </div>
+
+    <dialog id="optionsDialog" aria-labelledby="optionsTitle">
+        <form id="optionsForm">
+            <h2 id="optionsTitle">Options</h2>
+            <p class="muted">Choose what you want to see on the Create page.</p>
+            <div class="option-groups">
+                <fieldset><legend>Time periods</legend>
+                    <label class="check"><input type="checkbox" name="periods" value="range"> Range</label>
+                    <label class="check"><input type="checkbox" name="periods" value="days"> Several days</label>
+                    <label class="check"><input type="checkbox" name="periods" value="month"> Month</label>
+                    <label class="check"><input type="checkbox" name="periods" value="year"> Year</label>
+                    <label class="check"><input type="checkbox" name="periods" value="all"> All time</label>
+                    <label class="check"><input type="checkbox" name="periods" value="anniversary"> On this day</label>
+                </fieldset>
+                <fieldset><legend>Picking photos</legend>
+                    <label class="check"><input type="checkbox" name="spread"> Spread evenly</label>
+                    <label class="check"><input type="checkbox" name="oldest"> Oldest first</label>
+                    <label class="check"><input type="checkbox" name="includePosted"> Include posted</label>
+                </fieldset>
+                <fieldset><legend>Show</legend>
+                    <label class="check"><input type="checkbox" name="preview"> Instagram preview</label>
+                    <label class="check"><input type="checkbox" name="dates"> Photo dates</label>
+                </fieldset>
+            </div>
+            <div class="actions end">
+                <button class="button" id="optionsCancel" type="button">Cancel</button>
+                <button class="button primary" type="submit">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="picker" aria-labelledby="pickerTitle">
+        <h2 id="pickerTitle"></h2>
+        <p class="muted small" id="pickerHelp"></p>
+        <div id="pickerBody"></div>
+        <div class="actions end">
+            <span class="muted small" id="pickerTotal" aria-live="polite"></span>
+            <button class="button" id="pickerCancel" type="button">Cancel</button>
+            <button class="button primary" id="pickerUse" type="button">Use</button>
+        </div>
+    </dialog>
+
+    <dialog class="viewer" id="viewer" aria-labelledby="viewerName">
+        <div id="viewerMedia"></div>
+        <p id="viewerName"></p>
+        <button class="arrow back" id="viewerBack" type="button" aria-label="Previous photo"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+        <button class="arrow forward" id="viewerForward" type="button" aria-label="Next photo"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+        <button class="arrow enlarge" id="viewerClose" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </dialog>
+
+    <dialog id="activityDialog" aria-labelledby="activityTitle">
+        <h2 id="activityTitle">Activity log</h2>
+        <pre id="activityLines" tabindex="0"></pre>
+        <div class="actions end"><button class="button" id="activityClose" type="button">Close</button></div>
+    </dialog>
 
     <dialog id="foldersDialog" aria-labelledby="foldersTitle">
         <form id="foldersForm" novalidate>
@@ -87,7 +287,6 @@
             </div>
             <p class="error" id="foldersError" role="alert"></p>
             <div class="actions end">
-                <span class="muted small" id="version"></span>
                 <button class="button" id="foldersCancel" type="button">Cancel</button>
                 <button class="button primary" id="foldersSave" type="submit">Save folders</button>
             </div>
@@ -102,7 +301,7 @@
             <p class="error" id="clocksError" role="alert"></p>
             <div class="actions end">
                 <button class="button" id="clocksCancel" type="button">Cancel</button>
-                <button class="button primary" type="submit">Save clocks</button>
+                <button class="button primary" id="clocksSave" type="submit">Save clocks</button>
             </div>
         </form>
     </dialog>
@@ -132,23 +331,6 @@
                 <p class="muted small"></p>
             </div>
         </fieldset>
-    </template>
-
-    <template id="batchTemplate">
-        <article class="batch">
-            <div class="batch-header">
-                <h3></h3>
-                <span class="muted small batch-info"></span>
-            </div>
-            <label>Caption <textarea rows="3" maxlength="2200"></textarea></label>
-            <p class="notice" role="status" hidden></p>
-            <div class="actions">
-                <button class="button primary" data-action="upload" type="button">Post</button>
-                <button class="button" data-action="posted" type="button" hidden>Mark as posted</button>
-                <button class="button" data-action="open" type="button">Open folder</button>
-                <button class="button danger" data-action="remove" type="button">Remove</button>
-            </div>
-        </article>
     </template>
 </body>
 </html>
