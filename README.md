@@ -1,4 +1,4 @@
-# Photo Dump Studio
+# Reroll
 
 A desktop app that turns a messy folder of photos into Instagram carousels. Choose a day, reroll until the mix looks right, and post up to 20 photos and videos at once.
 

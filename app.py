@@ -1,4 +1,4 @@
-"""Starts Photo Dump Studio: connects the web interface to the app's logic."""
+"""Starts Reroll: connects the web interface to the app's logic."""
 
 import argparse
 import functools
@@ -201,7 +201,7 @@ def main():
     if options.no_window and not options.port:
         parser.error("--no-window needs --port")
     if options.demo:
-        with tempfile.TemporaryDirectory(prefix="photo-dump-demo-", ignore_cleanup_errors=True) as folder:
+        with tempfile.TemporaryDirectory(prefix="reroll-demo-", ignore_cleanup_errors=True) as folder:
             start(folder, demo=True, port=options.port, open_window=not options.no_window)
     else:
         start(APP_DIR, port=options.port, open_window=not options.no_window)

@@ -61,7 +61,7 @@ function longDate(value) {
 
 function openFolders() {
     const firstRun = !state.configured;
-    $('foldersTitle').textContent = firstRun ? 'Welcome to Photo Dump Studio' : 'Settings';
+    $('foldersTitle').textContent = firstRun ? 'Welcome to Reroll' : 'Settings';
     $('foldersIntro').textContent = firstRun ? 'Choose two folders to get started. You can change them later.' : '';
     $('foldersSave').textContent = firstRun ? 'Get started' : 'Save folders';
     $('foldersCancel').hidden = firstRun;
