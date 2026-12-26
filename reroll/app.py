@@ -1,11 +1,13 @@
 """Starts Reroll: connects the web interface to the app's logic."""
 
 import argparse
+import ctypes
 import functools
 import os
 import subprocess
 import sys
 import tempfile
+import traceback
 from urllib.parse import urlsplit
 
 import bottle
@@ -16,6 +18,7 @@ from eel import chrome
 from reroll import __version__
 from reroll.demo import create_demo_folders
 from reroll.paths import WEB_DIR, data_dir
+from reroll.shortcut import create_shortcuts
 from reroll.studio import USER_ERRORS, Studio
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
@@ -51,7 +54,7 @@ def expose(function):
             return {"ok": False, "error": str(error)}
         except Exception as error:
             print(f"[{function.__name__}] {type(error).__name__}: {error}")
-            return {"ok": False, "error": "Something went wrong. Details are in the terminal window."}
+            return {"ok": False, "error": "Something went wrong. Details are in the terminal, or in reroll.log."}
 
     eel.expose(call)
     return call
@@ -203,12 +206,44 @@ def start(folder, demo=False, port=0, open_window=True):
     eel.start("index.html", mode=mode, port=port, cmdline_args=["--start-maximized"])
 
 
+def use_log_when_hidden():
+    """Started from an icon, there is no terminal, so keep messages in a file instead."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return False
+    folder = data_dir()
+    os.makedirs(folder, exist_ok=True)
+    log = open(os.path.join(folder, "reroll.log"), "w", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = log
+    return True
+
+
 def main():
+    hidden = use_log_when_hidden()
+    try:
+        run()
+    except Exception as error:
+        if not hidden:
+            raise
+        traceback.print_exc()
+        if sys.platform == "win32":
+            text = f"Reroll couldn't start.\n\n{error}\n\nDetails: {sys.stdout.name}"
+            ctypes.windll.user32.MessageBoxW(None, text, "Reroll", 0x10)
+        sys.exit(1)
+
+
+def run():
     parser = argparse.ArgumentParser(prog="reroll", description="Prepare and post Instagram photo dumps.")
+    parser.add_argument("command", nargs="?", choices=["shortcut"], help="shortcut: add a Reroll icon (Windows)")
     parser.add_argument("--demo", action="store_true", help="try the app with generated photos; uploading is off")
     parser.add_argument("--port", type=int, default=0, help="port to use (default: any free port)")
     parser.add_argument("--no-window", action="store_true", help="start without opening a window")
     options = parser.parse_args()
+    if options.command == "shortcut":
+        try:
+            print("Reroll is ready to open from:", *create_shortcuts(), sep="\n  ")
+        except OSError as error:
+            sys.exit(str(error))
+        return
     if options.no_window and not options.port:
         parser.error("--no-window needs --port")
     if options.demo:

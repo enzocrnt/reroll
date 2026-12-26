@@ -2,6 +2,8 @@
 
 import os
 import re
+import subprocess
+import sys
 import time
 
 from selenium import webdriver
@@ -150,7 +152,10 @@ def _open_chrome(profile_dir, headless):
     if headless:
         options.add_argument("--headless=new")
     try:
-        return webdriver.Chrome(options=options)
+        # Without this, a black console window opens when Reroll is started from its icon.
+        flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        service = webdriver.ChromeService(popen_kw={"creation_flags": flags})
+        return webdriver.Chrome(options=options, service=service)
     except SessionNotCreatedException as error:
         print(f"[Upload] {error}")
         raise UploadError(
