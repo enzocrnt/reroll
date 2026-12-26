@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dynamic = ["version", "dependencies"]
 
 [project.urls]
-Source = "https://github.com/enzocrnt/instagram-dump-automation"
+Source = "https://github.com/enzocrnt/reroll"
 
 [project.scripts]
 reroll = "reroll.app:main"

@@ -2,7 +2,7 @@
 <h1 align="center">Reroll</h1>
 <p align="center"><b>Years of photos. One good dump at a time.</b><br>
 Reroll finds everything you shot on a day, deals you a set of 20, and posts it to Instagram as a carousel.</p>
-<p align="center"><a href="https://enzocrnt.github.io/instagram-dump-automation/demo/"><b>Try the online demo</b></a> · <a href="https://enzocrnt.github.io/instagram-dump-automation/">Website</a> · <a href="#install">Install</a></p>
+<p align="center"><a href="https://enzocrnt.github.io/reroll/demo/"><b>Try the online demo</b></a> · <a href="https://enzocrnt.github.io/reroll/">Website</a> · <a href="#install">Install</a></p>
 
 ![Reroll showing 20 sample photos from one day and two batches in the queue](docs/choose.jpg)
 
@@ -28,17 +28,17 @@ I had years of phone photos on an external drive and wanted to post them one day
 You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). On Windows, tick *Add python.exe to PATH* in the Python installer.
 
 ```
-python -m pip install "reroll @ git+https://github.com/enzocrnt/instagram-dump-automation"
+python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"
 python -m reroll --demo
 ```
 
-Demo mode uses generated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/instagram-dump-automation/#install).
+Demo mode uses generated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
 
 To work on the code instead:
 
 ```
-git clone https://github.com/enzocrnt/instagram-dump-automation.git
-cd instagram-dump-automation
+git clone https://github.com/enzocrnt/reroll.git
+cd reroll
 python -m venv .venv
 ```
 
