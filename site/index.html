@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reroll · years of photos, one good dump at a time</title>
+  <meta name="description" content="Free and open source. Reroll finds every photo you took on a day, shuffles up a set of 20, and posts it to Instagram as a carousel.">
+  <meta property="og:title" content="Reroll · years of photos, one good dump at a time">
+  <meta property="og:description" content="Pick a day, reroll until the mix looks right, and post up to 20 photos and videos to Instagram. A free, open source app that runs on your own computer.">
+  <meta property="og:image" content="{{SITE}}img/choose.jpg">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Reroll home"><img src="icon.svg" alt="" width="30" height="30"><span>Reroll</span></a>
+    <nav>
+      <a href="#about">About</a>
+      <a href="#how">Features</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/enzocrnt/instagram-dump-automation" class="gh">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img src="icon.svg" alt="" width="84" height="84">
+      <h1>Years of photos.<br>One good dump at a time.</h1>
+      <p class="lede">Reroll finds everything you shot on a day and deals you a set of 20. Lock the keepers,
+        <b>reroll the rest</b>, and post it to Instagram as a carousel.</p>
+      <div class="ctas">
+        <a class="btn primary" href="demo/">Try the online demo</a>
+        <a class="btn" href="#install">Install it, free</a>
+      </div>
+      <p class="small">Windows, macOS and Linux · open source (MIT) · your photos stay on your computer until you post them</p>
+      <figure class="shot">
+        <img src="img/choose.jpg" alt="Reroll showing 20 sample photos from one day, two of them locked, and two batches in the queue" width="1440" height="960">
+      </figure>
+    </section>
+
+    <section id="about" class="problem">
+      <p>I had years of photos on a hard drive and kept thinking <em>"I should really post these."</em>
+        Finding the day, picking the set and uploading it took longer than it was worth.
+        Reroll does the searching and uploading, and leaves the choosing to you.</p>
+    </section>
+
+    <section class="features">
+      <h2>From a messy drive to a post</h2>
+      <ol class="flow">
+        <li><b>Pick a day</b><span>Arrows jump straight to the next day that has photos.</span></li>
+        <li><b>Reroll</b><span>Lock what you like, shuffle the rest, and drag it into order.</span></li>
+        <li><b>Queue it</b><span>Reroll copies the set to its own folder and writes the date as a caption.</span></li>
+        <li><b>Post</b><span>It opens Chrome, fills in the post and shares it for you.</span></li>
+      </ol>
+    </section>
+
+    <section id="how" class="features">
+      <h2>What it does</h2>
+      <div class="grid">
+        <article><h3>Works with any folders</h3>
+          <p>Sorted by year, by event, or not at all. Reroll reads the date from each file's name or details, so you don't have to tidy up first.</p></article>
+        <article><h3>Rerolls right away</h3>
+          <p>It scans your folder once and remembers it. In a real folder of 10,763 files, a reroll went from as much as 3.3 seconds to about 0.05.</p></article>
+        <article><h3>Never touches your originals</h3>
+          <p>Reroll only reads and copies them. Batches you remove go to the Recycle Bin or Trash.</p></article>
+        <article><h3>Remembers what you posted</h3>
+          <p>Posted photos stay out of new rolls, so your feed doesn't repeat itself. Turn them back on whenever you like.</p></article>
+        <article><h3>Fixes a wrong camera clock</h3>
+          <p>If a camera was set to the wrong time, add the missing hours and its photos move to the right day.</p></article>
+        <article><h3>Honest about uploads</h3>
+          <p>If Instagram doesn't confirm a post, Reroll tells you to check your profile before trying again, so you don't post twice by mistake.</p></article>
+      </div>
+      <figure class="shot small-shot">
+        <img src="img/posting.jpg" alt="Reroll posting a batch in demo mode, with the current step shown on its card" width="1440" height="960" loading="lazy">
+      </figure>
+    </section>
+
+    <section id="install" class="install">
+      <h2>Install</h2>
+      <div class="os" role="group" aria-label="Your computer">
+        <button type="button" data-os="win" aria-pressed="true">Windows</button>
+        <button type="button" data-os="unix" aria-pressed="false">macOS / Linux</button>
+      </div>
+      <ol>
+        <li><b>Get Python 3.11 or newer</b> from <a href="https://www.python.org/downloads/">python.org</a>, and <a href="https://git-scm.com/downloads">Git</a>.
+          <span data-show="win">In the Python installer, tick <i>Add python.exe to PATH</i> before you click Install.</span></li>
+        <li><b>Install Reroll</b> in <span data-show="win">PowerShell</span><span data-show="unix" hidden>Terminal</span>:
+          <div class="cmd"><code data-win='python -m pip install "reroll @ git+https://github.com/enzocrnt/instagram-dump-automation"'
+            data-unix='python3 -m venv ~/.reroll && ~/.reroll/bin/pip install "reroll @ git+https://github.com/enzocrnt/instagram-dump-automation"'>python -m pip install "reroll @ git+https://github.com/enzocrnt/instagram-dump-automation"</code><button type="button" data-copy>Copy</button></div></li>
+        <li><b>Try it with sample photos.</b> Demo mode can't post anything:
+          <div class="cmd"><code data-win="python -m reroll --demo" data-unix="~/.reroll/bin/reroll --demo">python -m reroll --demo</code><button type="button" data-copy>Copy</button></div></li>
+        <li><b>Use it with your photos.</b> Choose where they are and where copies should go:
+          <div class="cmd"><code data-win="python -m reroll" data-unix="~/.reroll/bin/reroll">python -m reroll</code><button type="button" data-copy>Copy</button></div>
+          <span class="hint">Posting needs Google Chrome. The first time, you log in to Instagram in the window that opens. Reroll never sees your password.</span></li>
+      </ol>
+      <p class="note">Instagram may restrict accounts that use automation, so post at your own risk. Posting works with Instagram in English,
+        and may need an update when Instagram changes its website. Reroll isn't affiliated with Instagram or Meta.</p>
+    </section>
+  </main>
+
+  <footer>
+    <img src="icon.svg" alt="" width="22" height="22">
+    <span>Reroll · free and open source under the MIT license</span>
+    <a href="https://github.com/enzocrnt/instagram-dump-automation">Source on GitHub</a>
+    <a href="https://enzocrnt.github.io/offload/">Also by me: offload</a>
+  </footer>
+
+  <script>
+    function pickOS(os) {
+      for (const button of document.querySelectorAll("[data-os]")) button.setAttribute("aria-pressed", String(button.dataset.os === os));
+      for (const element of document.querySelectorAll("[data-show]")) element.hidden = element.dataset.show !== os;
+      for (const code of document.querySelectorAll("code[data-win]")) code.textContent = code.dataset[os];
+    }
+    for (const button of document.querySelectorAll("[data-os]")) button.addEventListener("click", () => pickOS(button.dataset.os));
+    pickOS(/Mac|Linux|X11|CrOS/.test(navigator.userAgent) ? "unix" : "win");
+    for (const button of document.querySelectorAll("[data-copy]")) {
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(button.previousElementSibling.textContent);
+          button.textContent = "Copied";
+        } catch {
+          button.textContent = "Select it";
+        }
+        setTimeout(() => (button.textContent = "Copy"), 1600);
+      });
+    }
+  </script>
+</body>
+</html>
