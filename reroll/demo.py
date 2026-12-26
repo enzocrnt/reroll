@@ -15,6 +15,7 @@ _PALETTES = [
     ("#42275a", "#ffb88c", "#2c1a3d"),
 ]
 _PHOTOS_PER_DAY = {0: 28, 1: 9, 4: 14, 5: 3, 31: 22}
+_CAMERA = "Sample Camera"  # Its clock runs 12 hours behind, to show how to correct one.
 
 
 def create_demo_folders(root):
@@ -29,6 +30,11 @@ def create_demo_folders(root):
             _landscape(generator).save(
                 os.path.join(source, f"IMG_{day:%Y%m%d}_{number:04d}.jpg"), quality=88
             )
+    for number in range(12):
+        exif = Image.Exif()
+        exif[0x0110] = _CAMERA
+        exif.get_ifd(0x8769)[0x9003] = f"2024:06:14 22:{number * 4:02d}:00"
+        _landscape(generator).save(os.path.join(source, f"DSC{number + 1:05d}.jpg"), quality=88, exif=exif)
     return source, destination
 
 

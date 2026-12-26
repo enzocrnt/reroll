@@ -2,6 +2,8 @@ const $ = id => document.getElementById(id);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
     'September', 'October', 'November', 'December'];
 const CAPTION_SAVE_DELAY = 400;
+const thumbnailUrl = id => `thumbnail/${id}`;
+const mediaUrl = id => `media/${id}`;
 
 let state = {};
 let calendar = {};          // { '2024-01-31': number of files }
@@ -179,7 +181,7 @@ function createCamera(camera) {
     hours.value = camera.hours % 24;
     if (camera.kind === 'photo') {
         const image = card.querySelector('img');
-        image.src = `/thumbnail/${camera.id}`;
+        image.src = thumbnailUrl(camera.id);
         image.hidden = false;
         image.addEventListener('error', () => { image.hidden = true; });
     }
@@ -339,7 +341,7 @@ function createTile(item, position) {
 
     const preview = document.createElement(item.kind === 'video' ? 'video' : 'img');
     if (item.kind === 'video') {
-        Object.assign(preview, { muted: true, loop: true, preload: 'metadata', src: `/media/${item.id}` });
+        Object.assign(preview, { muted: true, loop: true, preload: 'metadata', src: mediaUrl(item.id) });
         const play = () => preview.play().catch(() => {});
         const stop = () => { preview.pause(); preview.currentTime = 0; };
         tile.addEventListener('mouseenter', play);
@@ -347,7 +349,7 @@ function createTile(item, position) {
         tile.addEventListener('mouseleave', stop);
         tile.addEventListener('blur', stop);
     } else {
-        Object.assign(preview, { alt: '', src: `/thumbnail/${item.id}` });
+        Object.assign(preview, { alt: '', src: thumbnailUrl(item.id) });
     }
     preview.addEventListener('error', () => {
         const message = document.createElement('span');
@@ -447,8 +449,8 @@ function createBatch(batch) {
 
     const buttons = Object.fromEntries(
         [...card.querySelectorAll('[data-action]')].map(button => [button.dataset.action, button]));
-    buttons.upload.disabled = upload.running || state.demo;
-    buttons.upload.title = state.demo ? 'Posting is off in demo mode' : '';
+    buttons.upload.disabled = upload.running || !state.canPost;
+    buttons.upload.title = !state.canPost ? 'Posting is off in demo mode' : '';
     buttons.posted.hidden = batch.status !== 'unconfirmed';
     buttons.posted.disabled = buttons.remove.disabled = active;
     buttons.upload.addEventListener('click', handle(() => postBatch(batch)));
@@ -484,7 +486,8 @@ async function postBatch(batch) {
     const again = batch.status === 'unconfirmed';
     const confirmed = await confirmAction(
         again ? 'Post this batch again?' : 'Post to Instagram?',
-        again ? 'This batch may already be on your profile. Posting again could create a duplicate.'
+        state.demo ? 'This is a demo, so nothing will really be posted.'
+            : again ? 'This batch may already be on your profile. Posting again could create a duplicate.'
             : `${files(batch.count)} from ${longDate(batch.day)} will be shared on the account signed in to the app's Chrome window.`,
         again ? 'Post again' : 'Post');
     if (!confirmed) return;
