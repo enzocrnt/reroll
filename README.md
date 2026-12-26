@@ -1,36 +1,101 @@
-# Instagram Photo Dump Pipeline
+# Photo Dump Studio
 
-A desktop creator studio application built with Python, Eel, and Bootstrap 5 to streamline high-volume chronological image curation and automated slide deck deployment.
+A desktop app that turns a messy folder of photos into Instagram carousels. Choose a day, reroll until the mix looks right, and post up to 20 photos and videos at once.
 
-## Key Features
+![The app showing 20 sample photos from one day and two batches waiting in the queue](docs/screenshot.png)
 
-- Instagram Styled UI: Soft dark charcoal layout following standard social creator aesthetics.
-- Dynamic Local Curation: Rapidly scrapes physical hard drive backups by month and day configurations.
-- Chronological Randomizer: One-click pool rerolling utilizing internal shuffling algorithms.
-- Standby Queue Vault: Direct internal drive file isolation utilizing STAGED and POSTED prefixes to eliminate SSD wear.
-- Automated Date Captions: Pre-populates text fields based on target calendar metrics.
-- Selenium Browser Handshaking: Directly pipes curated photo arrays and custom captions straight to the web interface.
+*Screenshot made with the built-in demo photos.*
 
-## Getting Started
+## Why I built it
 
-### Prerequisites
+I had years of phone photos on an external drive and wanted to post them one day at a time. Finding each day's photos, choosing a set and uploading it took far longer than it should. This app does the searching, copying and uploading, and leaves the choosing to me.
 
-Ensure your machine is running Python 3.10 or higher along with a valid Google Chrome installation.
-- Windows Note: When running the Python installer, make sure to check the box "Add python.exe to PATH".
+## Features
 
-### Installation
+- **Works with any folder layout.** It finds dates from filenames, photo metadata, or the file's modified time.
+- **Instant rerolls.** Lock the photos you like and reroll the rest.
+- **Your order.** Drag photos, or move them with Alt + arrow keys.
+- **Skips what you've posted**, and jumps over days with no photos.
+- **Safe with your files.** Originals are only read and copied. Removed batches go to the Recycle Bin or Trash.
+- **Honest upload results.** If Instagram doesn't confirm a post, the app says so instead of assuming it worked.
+- **iPhone photos.** HEIC files are converted to JPEG for posting.
 
-1. Clone this repository workspace:
-git clone https://github.com/enzocrnt/instagram-dump-automation
+## Try it
+
+You need Python 3.11 or newer.
+
+```
+git clone https://github.com/enzocrnt/instagram-dump-automation.git
 cd instagram-dump-automation
+python -m venv .venv
+```
 
-2. Install the application layout dependencies:
-pip install eel selenium
-(Or run: python -m pip install eel selenium / py -m pip install eel selenium)
+Activate the environment with `.venv\Scripts\activate` on Windows, or `source .venv/bin/activate` on macOS and Linux. Then:
 
-### Execution
+```
+pip install -r requirements.txt
+python app.py --demo
+```
 
-Run the system initialization script from your project root:
-python app.py
+Demo mode uses generated photos and can't post anything.
 
-Note: On your initial upload run, Selenium will prompt a 300-second window allowing you to log into your account manually to establish your local secure profile session data storage framework.
+## Use it with your photos
+
+Posting also needs Google Chrome.
+
+1. Run `python app.py`.
+2. Choose your **source folder** (your photos) and **destination folder** (where copies for posting go).
+3. Pick a day, reroll, and save the batch to the queue.
+4. Edit the caption and select **Post**. The first time, log in to Instagram in the Chrome window that opens. The app never sees your password.
+
+Your settings, photo index and Chrome session stay on your computer. The `database` folder contains your Instagram session, so don't share it.
+
+## How it works
+
+| Part | Job |
+| --- | --- |
+| `app.py` | Connects the web interface to Python, using Eel |
+| `src/studio.py` | App logic, separate from the interface |
+| `src/media_index.py` | SQLite index of the source folder |
+| `src/batches.py` | Staged and posted batches, stored as normal folders |
+| `src/uploader.py` | Posts through instagram.com, using Selenium |
+| `web/` | Interface in plain HTML, CSS and JavaScript |
+
+### Making rerolls fast
+
+The first version searched the whole photo folder on every reroll. Now a background scan builds an index, later scans only read new or changed files, and a reroll only queries the index.
+
+| 20,000 generated files, internal drive | Time |
+| --- | ---: |
+| Original search, on every reroll | 597 ms |
+| Indexed reroll | 1.2 ms |
+| First scan | 736 ms |
+| Later scan | 99 ms |
+
+Results vary by computer and drive. Measure yours with `python scripts/benchmark.py`.
+
+### Never posting twice by accident
+
+Before clicking Share, the app saves the batch as *unconfirmed*. If Chrome crashes or Instagram never answers, the batch stays in the queue with a warning to check your profile first.
+
+## Tests
+
+```
+pip install -r requirements-dev.txt
+python -m pytest -n 4
+```
+
+The uploader tests run real Chrome against a local stand-in page. They never contact Instagram.
+
+## Limits
+
+- Posting depends on Instagram's website in English. If Instagram changes its page, the selectors in `src/uploader.py` may need an update.
+- Instagram may restrict accounts that use automation. Use it at your own risk.
+- Supported files: JPEG, PNG, HEIC, MP4 and MOV.
+- Video dates come from the filename or modified time, not the video's metadata.
+
+This project isn't affiliated with Instagram or Meta.
+
+## License
+
+[MIT](LICENSE)
