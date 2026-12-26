@@ -1,6 +1,7 @@
 import datetime
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from PIL import Image
@@ -164,3 +165,25 @@ def test_thumbnails_are_small_cached_jpegs(tmp_path, extension):
         assert max(image.size) == 480
     photo.unlink()
     assert thumbnail(str(tmp_path / "cache"), str(photo), 1, 2) == path
+
+
+def test_simultaneous_requests_for_one_thumbnail_all_succeed(tmp_path):
+    photo = tmp_path / "photo.jpg"
+    Image.new("RGB", (3000, 2000), "teal").save(photo)
+    with ThreadPoolExecutor(8) as pool:
+        for media_id in range(5):
+            jobs = [
+                pool.submit(thumbnail, str(tmp_path / "cache"), str(photo), media_id, 1) for _ in range(8)
+            ]
+            for job in jobs:
+                with open(job.result(), "rb") as file:
+                    assert file.read(2) == b"\xff\xd8"
+
+
+def test_thumbnail_follows_the_photo_rotation(tmp_path):
+    photo = tmp_path / "rotated.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (1200, 600), "teal").save(photo, exif=exif)
+    with Image.open(thumbnail(str(tmp_path / "cache"), str(photo), 1, 1)) as image:
+        assert image.size == (240, 480)

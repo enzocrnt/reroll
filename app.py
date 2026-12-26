@@ -163,7 +163,8 @@ def allow_only_this_app():
 def serve_thumbnail(media_id):
     try:
         path = in_background(studio.thumbnail, media_id)
-    except Exception:  # The photo is damaged or was moved after the last scan.
+    except Exception as error:  # Usually the photo is damaged or was moved after the last scan.
+        print(f"[Preview] {type(error).__name__}: {error}")
         path = None
     if not path:
         raise bottle.HTTPError(404)
