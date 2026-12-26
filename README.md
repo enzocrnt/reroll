@@ -29,10 +29,12 @@ You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](htt
 
 ```
 python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"
-python -m reroll --demo
+python -m reroll shortcut
 ```
 
-Demo mode uses generated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
+The second command puts a Reroll icon on your Windows desktop and in the Start menu, so you can open it without a terminal.
+
+To try it with sample photos first, run `python -m reroll --demo`. Demo mode uses generated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
 
 To work on the code instead:
 
@@ -48,7 +50,7 @@ Activate the environment with `.venv\Scripts\activate` on Windows, or `source .v
 
 Posting also needs Google Chrome.
 
-1. Run `python -m reroll`.
+1. Double-click the Reroll icon, or run `python -m reroll`.
 2. Choose your **source folder** (your photos) and **destination folder** (where copies for posting go).
 3. Pick a day, reroll, and save the batch to the queue.
 4. Edit the caption and select **Post**. The first time, log in to Instagram in the Chrome window that opens. The app never sees your password.

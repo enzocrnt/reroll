@@ -87,10 +87,12 @@
         <li><b>Install Reroll</b> in <span data-show="win">PowerShell</span><span data-show="unix" hidden>Terminal</span>:
           <div class="cmd"><code data-win='python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"'
             data-unix='python3 -m venv ~/.reroll && ~/.reroll/bin/pip install "reroll @ git+https://github.com/enzocrnt/reroll"'>python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"</code><button type="button" data-copy>Copy</button></div></li>
+        <li data-show="win"><b>Make the icon.</b> This puts Reroll on your desktop and in the Start menu:
+          <div class="cmd"><code>python -m reroll shortcut</code><button type="button" data-copy>Copy</button></div></li>
         <li><b>Try it with sample photos.</b> Demo mode can't post anything:
           <div class="cmd"><code data-win="python -m reroll --demo" data-unix="~/.reroll/bin/reroll --demo">python -m reroll --demo</code><button type="button" data-copy>Copy</button></div></li>
-        <li><b>Use it with your photos.</b> Choose where they are and where copies should go:
-          <div class="cmd"><code data-win="python -m reroll" data-unix="~/.reroll/bin/reroll">python -m reroll</code><button type="button" data-copy>Copy</button></div>
+        <li><b>Use it with your photos.</b> <span data-show="win">Double-click the Reroll icon</span><span data-show="unix" hidden>Start it</span>, then choose where your photos are and where copies should go.
+          <div class="cmd" data-show="unix" hidden><code data-win="python -m reroll" data-unix="~/.reroll/bin/reroll">python -m reroll</code><button type="button" data-copy>Copy</button></div>
           <span class="hint">Posting needs Google Chrome. The first time, you log in to Instagram in the window that opens. Reroll never sees your password.</span></li>
       </ol>
       <p class="note">Instagram may restrict accounts that use automation, so post at your own risk. Posting works with Instagram in English,
