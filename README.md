@@ -1,10 +1,12 @@
-# Reroll
+<p align="center"><img src="reroll/web/icon.svg" alt="" width="84"></p>
+<h1 align="center">Reroll</h1>
+<p align="center"><b>Years of photos. One good dump at a time.</b><br>
+Reroll finds everything you shot on a day, deals you a set of 20, and posts it to Instagram as a carousel.</p>
+<p align="center"><a href="https://enzocrnt.github.io/instagram-dump-automation/demo/"><b>Try the online demo</b></a> · <a href="https://enzocrnt.github.io/instagram-dump-automation/">Website</a> · <a href="#install">Install</a></p>
 
-A desktop app that turns a messy folder of photos into Instagram carousels. Choose a day, reroll until the mix looks right, and post up to 20 photos and videos at once.
+![Reroll showing 20 sample photos from one day and two batches in the queue](docs/choose.jpg)
 
-![The app showing 20 sample photos from one day and two batches waiting in the queue](docs/screenshot.png)
-
-*Screenshot made with the built-in demo photos.*
+*Screenshot made with the built-in sample photos.*
 
 ## Why I built it
 
@@ -21,9 +23,18 @@ I had years of phone photos on an external drive and wanted to post them one day
 - **Fixes wrong camera clocks.** Add or subtract time for one camera, and its files move to the right day. The files themselves aren't changed.
 - **iPhone photos.** HEIC files are converted to JPEG for posting.
 
-## Try it
+## Install
 
-You need Python 3.11 or newer.
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). On Windows, tick *Add python.exe to PATH* in the Python installer.
+
+```
+python -m pip install "reroll @ git+https://github.com/enzocrnt/instagram-dump-automation"
+python -m reroll --demo
+```
+
+Demo mode uses generated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/instagram-dump-automation/#install).
+
+To work on the code instead:
 
 ```
 git clone https://github.com/enzocrnt/instagram-dump-automation.git
@@ -31,20 +42,13 @@ cd instagram-dump-automation
 python -m venv .venv
 ```
 
-Activate the environment with `.venv\Scripts\activate` on Windows, or `source .venv/bin/activate` on macOS and Linux. Then:
-
-```
-pip install -r requirements.txt
-python app.py --demo
-```
-
-Demo mode uses generated photos and can't post anything.
+Activate the environment with `.venv\Scripts\activate` on Windows, or `source .venv/bin/activate` on macOS and Linux. Then run `pip install -r requirements-dev.txt` and `python app.py --demo`.
 
 ## Use it with your photos
 
 Posting also needs Google Chrome.
 
-1. Run `python app.py`.
+1. Run `python -m reroll`.
 2. Choose your **source folder** (your photos) and **destination folder** (where copies for posting go).
 3. Pick a day, reroll, and save the batch to the queue.
 4. Edit the caption and select **Post**. The first time, log in to Instagram in the Chrome window that opens. The app never sees your password.
@@ -55,12 +59,13 @@ Your settings, photo index and Chrome session stay on your computer. The `databa
 
 | Part | Job |
 | --- | --- |
-| `app.py` | Connects the web interface to Python, using Eel |
+| `reroll/app.py` | Connects the web interface to Python, using Eel |
 | `reroll/studio.py` | App logic, separate from the interface |
 | `reroll/media_index.py` | SQLite index of the source folder |
 | `reroll/batches.py` | Staged and posted batches, stored as normal folders |
 | `reroll/uploader.py` | Posts through instagram.com, using Selenium |
-| `web/` | Interface in plain HTML, CSS and JavaScript |
+| `reroll/web/` | Interface in plain HTML, CSS and JavaScript |
+| `site/` | Website and online demo, built by `tools/build_site.py` |
 
 ### Making rerolls fast
 
