@@ -1,5 +1,6 @@
 """A SQLite index of the source folder, so picking photos never has to walk the disk."""
 
+import json
 import os
 import random
 import sqlite3
@@ -165,20 +166,43 @@ class MediaIndex:
             )
             return {row["taken_on"]: row["total"] for row in rows}
 
-    def pick(self, source_dir, day, kind="all", count=20, exclude_ids=(), skip=None):
-        """Choose random media from one day. `skip(item)` can reject items, such as posted ones."""
-        query = "SELECT * FROM media WHERE root = ? AND taken_on = ?"
-        args = [root_key(source_dir), day]
+    def pick(self, source_dir, days, kind="all", count=20, exclude_ids=(), skip=None, spread=False, avoid_ids=()):
+        """Choose random media from `days`: one date, a list of dates, or None for every date.
+
+        `skip(item)` can reject items, such as posted ones. With `spread`, picks come from
+        across the whole period instead of mostly from its busiest days. Files in `avoid_ids`
+        are only used when there aren't enough others.
+        """
+        query, args = "SELECT * FROM media WHERE root = ?", [root_key(source_dir)]
+        if days is not None:
+            query += " AND taken_on IN (SELECT value FROM json_each(?))"
+            args.append(json.dumps([days] if isinstance(days, str) else list(days)))
         if kind != "all":
             query += " AND kind = ?"
             args.append(kind)
         with self._connect() as db:
             rows = [dict(row) for row in db.execute(query, args)]
         excluded = set(exclude_ids)
-        pool = [
-            row for row in rows if row["id"] not in excluded and not (skip and skip(row))
-        ]
-        return random.sample(pool, min(max(count, 0), len(pool)))
+        pool = [row for row in rows if row["id"] not in excluded and not (skip and skip(row))]
+        count = min(max(count, 0), len(pool))
+        avoided, kept_days = set(avoid_ids), [row["taken_on"] for row in rows if row["id"] in excluded]
+        picked = []
+        for choices in ([r for r in pool if r["id"] not in avoided], [r for r in pool if r["id"] in avoided]):
+            wanted = min(count - len(picked), len(choices))
+            if spread:
+                picked += _spread(choices, wanted, kept_days + [row["taken_on"] for row in picked])
+            else:
+                picked += random.sample(choices, wanted)
+        random.shuffle(picked)
+        return picked
+
+    def fingerprint_rows(self, source_dir):
+        """Every file's ID, path, name, size and day, for matching against posts and batches."""
+        with self._connect() as db:
+            return db.execute(
+                "SELECT id, rel_path, name, size, kind, taken_on FROM media WHERE root = ?",
+                (root_key(source_dir),),
+            ).fetchall()
 
     def get(self, source_dir, media_id):
         with self._connect() as db:
@@ -186,6 +210,26 @@ class MediaIndex:
                 "SELECT * FROM media WHERE root = ? AND id = ?", (root_key(source_dir), media_id)
             ).fetchone()
         return dict(row) if row else None
+
+
+def _spread(pool, count, kept_days):
+    """Pick evenly over time. `kept_days` are the dates of files that are already in the set."""
+    by_day = {}
+    for item in random.sample(pool, len(pool)):
+        by_day.setdefault(item["taken_on"], []).append(item)
+    days = sorted(by_day.keys() | set(kept_days))
+    parts = min(len(days), count + len(kept_days))
+    # Each part is a stretch of neighboring days. The part with the fewest picks goes next.
+    stretches = [days[len(days) * n // parts : len(days) * (n + 1) // parts] for n in range(parts)]
+    taken = [sum(day in stretch for day in kept_days) for stretch in stretches]
+    picked = []
+    while len(picked) < count:
+        available = [n for n, stretch in enumerate(stretches) if any(by_day.get(day) for day in stretch)]
+        chosen = min(available, key=lambda n: (taken[n], random.random()))
+        day = random.choice([day for day in stretches[chosen] if by_day.get(day)])
+        picked.append(by_day[day].pop())
+        taken[chosen] += 1
+    return picked
 
 
 def root_key(source_dir):

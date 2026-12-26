@@ -52,7 +52,7 @@ def run(site, tmp_path):
     url, shared = site
     shared.clear()
 
-    def start(options="", files=2, caption="Jan. 1, 2024"):
+    def start(options="", files=2, caption="Jan. 1, 2024", shape=None):
         paths = []
         for number in range(files):
             path = tmp_path / f"{number:02d}_photo.jpg"
@@ -64,6 +64,7 @@ def run(site, tmp_path):
             caption,
             tmp_path / "profile",
             on_submit=lambda: submitted.append(True),
+            shape=shape,
             url=url + options,
             headless=True,
             timeouts=QuickTimeouts,
@@ -79,6 +80,29 @@ def test_posts_twenty_files_in_order_with_emoji_caption(run):
     assert status == POSTED and submitted
     assert shared[0]["files"] == [f"{number:02d}_photo.jpg" for number in range(20)]
     assert shared[0]["caption"].split() == caption.split()
+
+
+@pytest.mark.parametrize("shape, label", [(None, None), ("square", "1:1"), ("portrait", "4:5"), ("original", "Original")])
+def test_posts_in_the_chosen_shape(run, shape, label):
+    status, _, shared, _ = run("?video" if shape == "portrait" else "", shape=shape)
+    assert (status, shared[0]["shape"]) == (POSTED, label)
+
+
+def test_never_posts_in_the_wrong_shape(run):
+    status, message, shared, submitted = run("?nocrop", shape="landscape")
+    assert (status, shared, submitted) == (FAILED, [], False)
+    assert "photo shape" in message
+
+
+def test_closed_chrome_window_is_explained(run, capsys, monkeypatch):
+    def close_then_look(page):
+        page.driver.close()
+        page.look_for("post_menu_item")
+
+    monkeypatch.setattr(uploader._Page, "open_post_form", close_then_look)
+    status, message, shared, _ = run()
+    assert status == FAILED and shared == []
+    assert "Chrome window closed" in message and "Stacktrace" not in capsys.readouterr().out
 
 
 def test_works_when_create_opens_the_form_directly(run):

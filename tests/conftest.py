@@ -1,5 +1,6 @@
 import datetime
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -7,6 +8,12 @@ import pytest
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+
+@pytest.fixture(autouse=True)
+def keep_recycle_bin_clean(monkeypatch):
+    """Tests delete their own batches directly instead of filling the real Recycle Bin."""
+    monkeypatch.setattr("reroll.batches.recycle", shutil.rmtree)
 
 
 @pytest.fixture

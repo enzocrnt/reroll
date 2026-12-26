@@ -24,8 +24,24 @@ function openForm() {
     show('<input type="file" multiple style="display:none">');
     dialog.querySelector('input').onchange = event => {
         window.files = [...event.target.files].map(file => file.name);
-        later(() => { show('<h1>Crop</h1>'); button('Next', () => later(edit)); });
+        later(() => { crop(); });
     };
+}
+function crop() {
+    show('<h1>Crop</h1><svg aria-label="Select crop" width="30" height="30" style="background:#ccc"></svg><div id="shapes" hidden></div>');
+    if (options.has('nocrop')) dialog.querySelector('svg').remove();
+    else dialog.querySelector('svg').onclick = () => { document.getElementById('shapes').hidden = false; };
+    for (const label of ['Original', '1:1', '4:5', '16:9']) {
+        const option = document.createElement('span');
+        option.textContent = label;
+        option.onclick = () => { window.shape = label; };
+        document.getElementById('shapes').append(option, ' ');
+    }
+    button('Next', () => later(edit));
+    if (options.has('video')) {
+        dialog.insertAdjacentHTML('beforeend', '<button style="position:fixed;inset:0">OK</button>');
+        dialog.lastChild.onclick = event => event.target.remove();
+    }
 }
 function edit() {
     show('<h1>Edit</h1>');
@@ -35,7 +51,7 @@ function compose() {
     show('<div aria-label="Write a caption..." contenteditable="true" style="min-height:40px;white-space:pre-wrap"></div>');
     button('Share', async () => {
         const caption = dialog.querySelector('[contenteditable]').innerText;
-        await fetch('/shared', { method: 'POST', body: JSON.stringify({ files: window.files, caption }) });
+        await fetch('/shared', { method: 'POST', body: JSON.stringify({ files: window.files, caption, shape: window.shape ?? null }) });
         show('<h1>Sharing</h1>');
         if (options.has('error')) later(() => show('<span>Something went wrong</span>'));
         else if (!options.has('silent')) later(() => show('<span>Your post has been shared.</span>'));

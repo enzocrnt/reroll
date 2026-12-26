@@ -1,3 +1,6 @@
+import io
+
+import bottle
 import pytest
 
 from reroll import app
@@ -29,3 +32,52 @@ def test_background_work_returns_and_raises():
 
     with pytest.raises(StudioError):
         app.in_background(fail)
+
+
+def request(path, **headers):
+    environ = {"PATH_INFO": path, "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost:1234", "wsgi.input": io.BytesIO(), **headers}
+    result = {}
+
+    def start_response(status, headers, error=None):
+        result.update(status=int(status[:3]), headers=dict(headers))
+
+    body = b"".join(bottle.default_app()(environ, start_response))
+    return result["status"], result["headers"], body
+
+
+@pytest.fixture
+def batch(tmp_path, monkeypatch, make_media):
+    """A batch with one photo and one video, in a running app."""
+    studio = Studio(tmp_path / "data")
+    make_media(tmp_path / "source" / "IMG_20240101_1.jpg")
+    make_media(tmp_path / "source" / "VID_20240101_1.mp4")
+    studio.config.update(str(tmp_path / "source"), str(tmp_path / "destination"))
+    studio.index.scan(str(tmp_path / "source"))
+    monkeypatch.setattr(app, "studio", studio)
+    return studio.create_batch([item["id"] for item in sorted(studio.pick(None), key=lambda item: item["name"])])
+
+
+def test_photos_are_sent_whole_and_videos_can_be_skipped_through(batch):
+    photo, video = (media["name"] for media in batch["media"])
+    past_the_end = {"HTTP_RANGE": "bytes=99999999-"}
+    for path in ("/thumbnail/1", "/preview/1", f"/batch/thumbnail/{batch['key']}/{photo}", f"/batch/preview/{batch['key']}/{photo}"):
+        status, headers, body = request(path, **past_the_end)
+        assert status == 200 and body[:2] == b"\xff\xd8" and "Accept-Ranges" not in headers
+    status, _, body = request(f"/batch/media/{batch['key']}/{video}", HTTP_RANGE="bytes=0-3")
+    assert (status, body) == (206, b"not ")
+
+
+def test_only_batch_media_is_served(batch, tmp_path):
+    (tmp_path / "destination" / "secret.jpg").write_bytes(b"secret")
+    for path in ("caption.txt", "batch.json", "..%2Fsecret.jpg", "../secret.jpg", "missing.jpg"):
+        for size in ("media", "preview"):
+            status, _, body = request(f"/batch/{size}/{batch['key']}/{path}")
+            assert status == 404 and body != b"secret"
+    assert request("/thumbnail/1", HTTP_HOST="evil.example")[0] == 403
+
+
+def test_a_running_copy_is_recognised(tmp_path, monkeypatch):
+    address = tmp_path / "running.txt"
+    assert not app.open_running_copy(address)
+    address.write_text("1")
+    assert not app.open_running_copy(address)

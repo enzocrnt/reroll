@@ -6,7 +6,7 @@ import threading
 
 from PIL import Image, ImageOps
 
-_SIZE = (480, 480)
+SMALL, LARGE = (480, 480), (1440, 1440)
 _ORIENTATION = 0x0112
 _MP_ENTRIES = 0xB002
 
@@ -14,23 +14,23 @@ _MP_ENTRIES = 0xB002
 _locks = [threading.Lock() for _ in range(64)]
 
 
-def thumbnail(cache_dir, source_path, media_id, mtime_ns):
+def thumbnail(cache_dir, source_path, name, size=SMALL):
     """Return the path of a cached JPEG preview, creating it when needed."""
-    target = os.path.join(cache_dir, f"{media_id}_{mtime_ns}.jpg")
-    with _locks[media_id % len(_locks)]:
+    target = os.path.join(cache_dir, f"{name}.jpg" if size == SMALL else f"{name}_large.jpg")
+    with _locks[hash(target) % len(_locks)]:
         if not os.path.exists(target):
-            _create(source_path, target)
+            _create(source_path, target, size)
     return target
 
 
-def _create(source_path, target):
+def _create(source_path, target, size):
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with Image.open(source_path) as image:
         orientation = image.getexif().get(_ORIENTATION)
-        _use_embedded_preview(image)
-        image.draft("RGB", _SIZE)  # Lets JPEGs decode at a reduced size, which is much faster.
+        _use_embedded_preview(image, size)
+        image.draft("RGB", size)  # Lets JPEGs decode at a reduced size, which is much faster.
         preview = image.convert("RGB")
-    preview.thumbnail(_SIZE)
+    preview.thumbnail(size)
     if orientation:
         # The embedded preview may not carry the rotation, so apply the main photo's.
         preview.getexif()[_ORIENTATION] = orientation
@@ -45,7 +45,7 @@ def _create(source_path, target):
         raise
 
 
-def _use_embedded_preview(image):
+def _use_embedded_preview(image, size):
     """Many cameras store a smaller copy after the photo. Using it avoids reading the whole file."""
     if image.format != "MPO":
         return
@@ -53,7 +53,7 @@ def _use_embedded_preview(image):
         for frame, entry in enumerate(image.mpinfo[_MP_ENTRIES]):
             if entry["Attribute"]["MPType"].startswith("Large Thumbnail"):
                 image.seek(frame)
-                if max(image.size) >= max(_SIZE):
+                if max(image.size) >= max(size):
                     return
     except Exception:
         pass

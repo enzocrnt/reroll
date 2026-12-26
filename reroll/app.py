@@ -6,8 +6,11 @@ import functools
 import os
 import subprocess
 import sys
+import socket
 import tempfile
 import traceback
+import urllib.request
+import webbrowser
 from urllib.parse import urlsplit
 
 import bottle
@@ -16,24 +19,25 @@ import gevent
 from eel import chrome
 
 from reroll import __version__
+from reroll.activity import note, recent, restore
 from reroll.demo import create_demo_folders
 from reroll.paths import WEB_DIR, data_dir
 from reroll.shortcut import create_shortcuts
 from reroll.studio import USER_ERRORS, Studio
+from reroll.thumbnails import LARGE, SMALL
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 
 studio = None
 
 
-def in_background(function, *args):
+def in_background(function, *args, **options):
     """Run slow work on another thread so the interface stays responsive."""
-
 
     def run():
         # Errors are returned, not raised: gevent prints a traceback for anything raised here.
         try:
-            return function(*args), None
+            return function(*args, **options), None
         except Exception as error:
             return None, error
 
@@ -53,8 +57,8 @@ def expose(function):
         except USER_ERRORS as error:
             return {"ok": False, "error": str(error)}
         except Exception as error:
-            print(f"[{function.__name__}] {type(error).__name__}: {error}")
-            return {"ok": False, "error": "Something went wrong. Details are in the terminal, or in reroll.log."}
+            note(f"[{function.__name__}] {type(error).__name__}: {error}")
+            return {"ok": False, "error": "Something went wrong. Details are in Settings, under Activity log."}
 
     eel.expose(call)
     return call
@@ -90,6 +94,16 @@ def save_folders(source, destination):
 
 
 @expose
+def save_preferences(preferences):
+    studio.save_preferences(preferences)
+
+
+@expose
+def get_activity():
+    return recent()
+
+
+@expose
 def start_scan():
     studio.start_scan()
 
@@ -115,8 +129,14 @@ def save_clock_corrections(corrections):
 
 
 @expose
-def pick_media(day, kind, count, exclude_ids, include_posted):
-    return in_background(studio.pick, day, kind, count, exclude_ids, include_posted)
+def get_posted_days():
+    return in_background(studio.posted_days)
+
+
+@expose
+def pick_media(days, kind, count, exclude_ids, options):
+    """`options` may hold include_posted, spread, and the key of the batch being edited."""
+    return in_background(studio.pick, days, kind, count, exclude_ids, **options)
 
 
 @expose
@@ -125,8 +145,28 @@ def get_batches():
 
 
 @expose
-def create_batch(day, media_ids):
-    return in_background(studio.create_batch, day, media_ids)
+def get_posted():
+    return in_background(studio.posted_batches)
+
+
+@expose
+def create_batch(media_ids, caption, period, shape):
+    return in_background(studio.create_batch, media_ids, caption, period, shape)
+
+
+@expose
+def get_batch_contents(key):
+    return in_background(studio.batch_contents, key)
+
+
+@expose
+def update_batch(key, media_ids, period, shape):
+    return in_background(studio.update_batch, key, media_ids, period, shape)
+
+
+@expose
+def save_shape(key, shape):
+    studio.save_shape(key, shape)
 
 
 @expose
@@ -172,16 +212,39 @@ def allow_only_this_app():
         raise bottle.HTTPResponse("Forbidden", 403)
 
 
-@bottle.route("/thumbnail/<media_id:int>")
-def serve_thumbnail(media_id):
+@bottle.route("/reroll-is-running")
+def say_running():
+    return "yes"
+
+
+def _send_preview(function, *args):
+    """Send a photo whole. Chrome may ask for the rest of a photo it stopped loading, and bottle
+    answers that with an error when nothing is left, so partial requests are ignored."""
     try:
-        path = in_background(studio.thumbnail, media_id)
+        path = in_background(function, *args)
     except Exception as error:  # Usually the photo is damaged or was moved after the last scan.
-        print(f"[Preview] {type(error).__name__}: {error}")
+        note(f"[Preview] {type(error).__name__}: {error}")
         path = None
+    bottle.request.environ.pop("HTTP_RANGE", None)
+    response = _send(path)
+    response.headers.pop("Accept-Ranges", None)
+    return response
+
+
+def _send(path):
     if not path:
         raise bottle.HTTPError(404)
     return bottle.static_file(os.path.basename(path), root=os.path.dirname(path))
+
+
+@bottle.route("/thumbnail/<media_id:int>")
+def serve_thumbnail(media_id):
+    return _send_preview(studio.thumbnail, media_id)
+
+
+@bottle.route("/preview/<media_id:int>")
+def serve_preview(media_id):
+    return _send_preview(studio.thumbnail, media_id, LARGE)
 
 
 @bottle.route("/media/<media_id:int>")
@@ -193,8 +256,18 @@ def serve_media(media_id):
     return bottle.static_file(rel_path, root=root)
 
 
+@bottle.route("/batch/<kind:re:thumbnail|preview|media>/<key>/<name>")
+def serve_batch_file(kind, key, name):
+    if kind == "media":
+        return _send(in_background(studio.batch_file, key, name))
+    return _send_preview(studio.batch_thumbnail, key, name, LARGE if kind == "preview" else SMALL)
+
+
 def start(folder, demo=False, port=0, open_window=True):
     global studio
+    address_file = os.path.join(folder, "database", "running.txt")
+    if open_window and not demo and open_running_copy(address_file):
+        return
     studio = Studio(folder, demo=demo)
     if demo:
         source, destination = create_demo_folders(folder)
@@ -203,7 +276,52 @@ def start(folder, demo=False, port=0, open_window=True):
         studio.start_scan()
     eel.init(WEB_DIR)
     mode = ("chrome" if chrome.find_path() else "default") if open_window else None
-    eel.start("index.html", mode=mode, port=port, cmdline_args=["--start-maximized"])
+    port = port or free_port()
+    with open(address_file, "w", encoding="utf-8") as file:
+        file.write(str(port))
+    try:
+        eel.start(
+            "index.html",
+            mode=mode,
+            port=port,
+            cmdline_args=["--start-maximized"],
+            close_callback=lambda page, sockets: gevent.spawn(close_when_done),
+        )
+    finally:
+        os.remove(address_file)
+
+
+def free_port():
+    with socket.socket() as found:
+        found.bind(("localhost", 0))
+        return found.getsockname()[1]
+
+
+def open_running_copy(address_file):
+    """Two copies would share one Chrome session and interrupt each other's posts."""
+    try:
+        with open(address_file, encoding="utf-8") as file:
+            url = f"http://localhost:{int(file.read())}/"
+        with urllib.request.urlopen(url + "reroll-is-running", timeout=2) as response:
+            if response.read() != b"yes":
+                return False
+    except (OSError, ValueError):
+        return False
+    path = chrome.find_path()
+    if path:
+        subprocess.Popen([path, f"--app={url}index.html", "--start-maximized"])
+    else:
+        webbrowser.open(url + "index.html")
+    return True
+
+
+def close_when_done():
+    """Close after the last window does, but let a post that is being uploaded finish first."""
+    gevent.sleep(1.5)
+    while studio.upload_status()["running"] and not eel._websockets:
+        gevent.sleep(1)
+    if not eel._websockets:
+        sys.exit()
 
 
 def use_log_when_hidden():
@@ -212,7 +330,15 @@ def use_log_when_hidden():
         return False
     folder = data_dir()
     os.makedirs(folder, exist_ok=True)
-    log = open(os.path.join(folder, "reroll.log"), "w", encoding="utf-8", buffering=1)
+    path = os.path.join(folder, "reroll.log")
+    lines = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as file:
+            lines = file.read().splitlines()[-300:]
+    restore(lines)
+    # Start from the recent lines, so the file can't grow without limit.
+    log = open(path, "w", encoding="utf-8", buffering=1)
+    log.writelines(line + "\n" for line in lines)
     sys.stdout = sys.stderr = log
     return True
 

@@ -9,12 +9,13 @@ import os
 import re
 import shutil
 import tempfile
+import time
 
 from PIL import Image, ImageOps
-from send2trash import send2trash
 
 from reroll.history import fingerprint
-from reroll.media_types import HEIC_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
+from reroll.media_types import HEIC_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension, kind_of
+from reroll.recycle import CannotRecycle, recycle
 
 STAGED, UNCONFIRMED, POSTED = "staged", "unconfirmed", "posted"
 
@@ -22,6 +23,7 @@ _CAPTION_FILE = "caption.txt"
 _DETAILS_FILE = "batch.json"
 _STAGED_KEY = re.compile(r"^STAGED_(\d{2}-\d{2}-\d{4})(?:_\d+)?$")
 _POSTED_KEY = re.compile(r"^POSTED_\d{2}-\d{2}-\d{4}(?:_\d+)?$")
+_KEY_DATE = re.compile(r"\d{2}-\d{2}-\d{4}")
 _ORDER_PREFIX = re.compile(r"^\d{2}_")
 _MONTHS = "Jan. Feb. Mar. Apr. May Jun. Jul. Aug. Sept. Oct. Nov. Dec.".split()
 
@@ -39,34 +41,65 @@ class BatchStore:
     def __init__(self, folder):
         self.folder = str(folder)
 
-    def create(self, day, items):
-        """Copy `items` ({"path", "name", "size"}) into a new staged batch, in order."""
+    def create(self, day, items, caption=None, period=None, shape=None):
+        """Copy `items` ({"path", "name", "size", "source"}) into a new staged batch, in order."""
+        building = self._build(items, default_caption(day) if caption is None else caption, period, shape)
+        try:
+            key = self._free_key(datetime.date.fromisoformat(day).strftime("%m-%d-%Y"))
+            os.rename(building, os.path.join(self.folder, key))
+        except BaseException:
+            shutil.rmtree(building, ignore_errors=True)
+            raise
+        return self.get(key)
+
+    def update(self, key, items, period=None, shape=None):
+        """Replace a batch's files. It stays exactly as it was unless every copy succeeds."""
+        path = self.path(key)
+        building = self._build(items, self.get(key)["caption"], period, shape)
+        replaced = building + "-replaced"
+        try:
+            _rename(path, replaced)
+            try:
+                _rename(building, path)
+            except OSError:
+                _rename(replaced, path)
+                raise
+        except OSError as error:
+            shutil.rmtree(building, ignore_errors=True)
+            raise BatchError("The batch is open in another program. Close it and try again.") from error
+        for name in os.listdir(replaced):  # Keep anything else the user put in the folder.
+            if not _is_media(name) and name not in (_CAPTION_FILE, _DETAILS_FILE):
+                shutil.move(os.path.join(replaced, name), os.path.join(path, name))
+        shutil.rmtree(replaced, ignore_errors=True)
+        return self.get(key)
+
+    def _build(self, items, caption, period, shape):
+        """Copy files into a temporary folder, so a failed copy never looks like a finished batch."""
         if not 1 <= len(items) <= MAX_BATCH_SIZE:
             raise BatchError(f"A batch needs 1 to {MAX_BATCH_SIZE} files.")
         missing = [item["name"] for item in items if not os.path.isfile(item["path"])]
         if missing:
             raise BatchError(f"{len(missing)} selected file(s) no longer exist. Rescan and try again.")
 
-        # Build in a temporary folder so a failed copy never looks like a finished batch.
         building = tempfile.mkdtemp(prefix=".building-", dir=self.folder)
         try:
             for position, item in enumerate(items):
                 _copy_for_upload(item, building, position)
-            _write_text(os.path.join(building, _CAPTION_FILE), default_caption(day))
+            _write_text(os.path.join(building, _CAPTION_FILE), caption)
             _write_details(
                 building,
                 {
                     "status": STAGED,
-                    "files": [fingerprint(item["name"], item["size"]) for item in items],
+                    "files": [item.get("fingerprint") or fingerprint(item["name"], item["size"]) for item in items],
+                    "sources": [item.get("source", "") for item in items],
+                    "period": period,
+                    "shape": shape,
                 },
             )
-            date = datetime.date.fromisoformat(day).strftime("%m-%d-%Y")
-            key = self._free_key(date)
-            os.rename(building, os.path.join(self.folder, key))
         except BaseException:
             shutil.rmtree(building, ignore_errors=True)
             raise
-        return self.get(key)
+        return building
 
     def list_staged(self):
         batches = []
@@ -80,9 +113,17 @@ class BatchStore:
                 batches.append(batch)
         return batches
 
+    def list_posted(self):
+        """Posted batches, newest first."""
+        names = [name for name in os.listdir(self.folder) if _POSTED_KEY.match(name)]
+        batches = [self.get(name) for name in names if os.path.isdir(os.path.join(self.folder, name))]
+        return sorted(batches, key=lambda batch: (batch["postedAt"] or batch["day"], batch["key"]), reverse=True)
+
     def get(self, key):
-        path = self.path(key)
-        date = datetime.datetime.strptime(_STAGED_KEY.match(key)[1], "%m-%d-%Y").date()
+        path = self.path(key, posted=True)
+        date = datetime.datetime.strptime(_KEY_DATE.search(key)[0], "%m-%d-%Y").date()
+        details = _read_details(path)
+        media = [os.path.basename(file) for file in self.media_paths(key)]
         try:
             with open(os.path.join(path, _CAPTION_FILE), encoding="utf-8") as file:
                 caption = file.read()
@@ -91,14 +132,18 @@ class BatchStore:
         return {
             "key": key,
             "day": date.isoformat(),
-            "count": len(self.media_paths(key)),
+            "count": len(media),
+            "media": [{"name": name, "kind": kind_of(name)} for name in media],
+            "period": details.get("period"),
+            "shape": details.get("shape"),
+            "postedAt": details.get("posted_at", ""),
             "caption": caption,
-            "status": _read_details(path).get("status", STAGED),
+            "status": details.get("status", STAGED),
         }
 
-    def path(self, key):
+    def path(self, key, posted=False):
         """Return a batch's folder. Only real batch names are accepted, never other paths."""
-        if not isinstance(key, str) or not _STAGED_KEY.match(key):
+        if not isinstance(key, str) or not (_STAGED_KEY.match(key) or posted and _POSTED_KEY.match(key)):
             raise BatchError("That batch name isn't valid.")
         path = os.path.join(self.folder, key)
         if not os.path.isdir(path):
@@ -106,19 +151,53 @@ class BatchStore:
         return path
 
     def media_paths(self, key):
-        path = self.path(key)
-        return [
-            os.path.join(path, name)
-            for name in sorted(os.listdir(path))
-            if extension(name) in MEDIA_EXTENSIONS | {".avi", ".mkv", ".webm"}
-        ]
+        path = self.path(key, posted=True)
+        return [os.path.join(path, name) for name in sorted(os.listdir(path)) if _is_media(name)]
+
+    def media_file(self, key, name):
+        """Return one file of a batch, or None if the batch has no such file."""
+        return next((path for path in self.media_paths(key) if os.path.basename(path) == name), None)
+
+    def contents(self, key):
+        """Each file with where it came from, so the batch can be edited."""
+        details = _read_details(self.path(key))
+        prints, sources = details.get("files") or [], details.get("sources") or []
+        found = []
+        for path in self.media_paths(key):
+            stored = os.path.basename(path)
+            name = _ORDER_PREFIX.sub("", stored)
+            number = int(stored[:2]) if name != stored else len(prints)
+            found.append(
+                {
+                    "path": path,
+                    "stored": stored,
+                    "name": name,
+                    "size": os.path.getsize(path),
+                    "fingerprint": prints[number] if number < len(prints) else fingerprint(name, os.path.getsize(path)),
+                    "source": sources[number] if number < len(sources) else "",
+                }
+            )
+        return found
 
     def save_caption(self, key, caption):
         _write_text(os.path.join(self.path(key), _CAPTION_FILE), caption)
 
+    def save_shape(self, key, shape):
+        path = self.path(key)
+        details = _read_details(path)
+        details.setdefault("files", _fingerprints(path))
+        details["shape"] = shape
+        _write_details(path, details)
+
     def remove(self, key):
         """Send a batch to the Recycle Bin / Trash."""
-        send2trash(self.path(key))
+        try:
+            recycle(self.path(key))
+        except CannotRecycle as error:
+            raise BatchError(
+                f"This batch can't go to the Recycle Bin because {error}, so nothing was removed. "
+                "To delete it for good, choose Open folder and delete it there."
+            ) from error
 
     def mark_unconfirmed(self, key):
         self._set_status(key, UNCONFIRMED)
@@ -131,24 +210,31 @@ class BatchStore:
         path = self.path(key)
         files = _read_details(path).get("files") or _fingerprints(path)
         # Save the status first: if the rename fails, the batch still can't be posted twice.
-        self._set_status(key, POSTED)
+        self._set_status(key, POSTED, posted_at=datetime.datetime.now().isoformat(timespec="seconds"))
         self._rename_to_posted(key)
         return files
 
     def posted_fingerprints(self):
         """Fingerprints from every posted batch, including ones made by older versions."""
+        return self._all_fingerprints(_POSTED_KEY)
+
+    def staged_fingerprints(self, except_key=None):
+        """Fingerprints of files that are already waiting in the queue."""
+        return self._all_fingerprints(_STAGED_KEY, except_key)
+
+    def _all_fingerprints(self, pattern, except_key=None):
         found = set()
         for name in os.listdir(self.folder):
             path = os.path.join(self.folder, name)
-            if _POSTED_KEY.match(name) and os.path.isdir(path):
+            if name != except_key and pattern.match(name) and os.path.isdir(path):
                 found.update(_read_details(path).get("files") or _fingerprints(path))
         return found
 
-    def _set_status(self, key, status):
+    def _set_status(self, key, status, **changes):
         path = self.path(key)
         details = _read_details(path)
         details.setdefault("files", _fingerprints(path))
-        details["status"] = status
+        details.update(changes, status=status)
         _write_details(path, details)
 
     def _rename_to_posted(self, key):
@@ -187,6 +273,21 @@ def _copy_for_upload(item, folder, position):
     photo.save(
         os.path.join(folder, f"{position:02d}_{stem}.jpg"), "JPEG", quality=95, icc_profile=icc_profile
     )
+
+
+def _is_media(name):
+    return extension(name) in MEDIA_EXTENSIONS | {".avi", ".mkv", ".webm"}
+
+
+def _rename(old, new):
+    """Windows refuses while a preview is still being read, so try for a moment."""
+    for attempt in range(10):
+        try:
+            return os.rename(old, new)
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.1)
 
 
 def _fingerprints(path):

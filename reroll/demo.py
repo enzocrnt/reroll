@@ -14,7 +14,11 @@ _PALETTES = [
     ("#1e3c72", "#a1c4fd", "#16294f"),
     ("#42275a", "#ffb88c", "#2c1a3d"),
 ]
-_PHOTOS_PER_DAY = {0: 28, 1: 9, 4: 14, 5: 3, 31: 22}
+_PHOTOS_PER_DAY = {
+    "2023-06-14": 6, "2023-12-24": 11, "2023-12-31": 8, "2024-04-20": 12, "2024-05-11": 7,
+    "2024-06-01": 28, "2024-06-02": 9, "2024-06-05": 14, "2024-06-06": 3, "2024-07-02": 22,
+}
+_SHAPES = [(480, 600), (640, 420), (520, 520)]
 _CAMERA = "Sample Camera"  # Its clock runs 12 hours behind, to show how to correct one.
 
 
@@ -24,8 +28,8 @@ def create_demo_folders(root):
     os.makedirs(source)
     os.makedirs(destination)
     generator = random.Random(7)
-    for offset, total in _PHOTOS_PER_DAY.items():
-        day = datetime.date(2024, 6, 1) + datetime.timedelta(days=offset)
+    for date, total in _PHOTOS_PER_DAY.items():
+        day = datetime.date.fromisoformat(date)
         for number in range(total):
             _landscape(generator).save(
                 os.path.join(source, f"IMG_{day:%Y%m%d}_{number:04d}.jpg"), quality=88
@@ -38,21 +42,24 @@ def create_demo_folders(root):
     return source, destination
 
 
-def _landscape(generator, size=360):
+def _landscape(generator):
+    width, height = generator.choice(_SHAPES)
+    unit = min(width, height) / 360
     top, bottom, land = generator.choice(_PALETTES)
-    sky = Image.linear_gradient("L").resize((size, size))
-    image = Image.composite(Image.new("RGB", (size, size), bottom), Image.new("RGB", (size, size), top), sky)
+    sky = Image.linear_gradient("L").resize((width, height))
+    image = Image.composite(Image.new("RGB", (width, height), bottom), Image.new("RGB", (width, height), top), sky)
     draw = ImageDraw.Draw(image)
-    x, y, radius = generator.randint(60, 300), generator.randint(70, 190), generator.randint(18, 46)
+    x, y = generator.randint(width // 6, width * 5 // 6), generator.randint(height // 5, height // 2)
+    radius = generator.randint(18, 46) * unit
     draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill="#fff3d6")
     image = image.filter(ImageFilter.GaussianBlur(2))
     draw = ImageDraw.Draw(image)
     red, green, blue = Image.new("RGB", (1, 1), land).getpixel((0, 0))
     for layer in range(3):
-        base = 210 + layer * 45
-        points = [(0, size)]
-        points += [(step, base + generator.randint(-32, 32)) for step in range(0, size + 60, 60)]
-        points.append((size, size))
+        base = height * (0.58 + layer * 0.125)
+        points = [(0, height)]
+        points += [(width * n / 6, base + generator.randint(-32, 32) * unit) for n in range(7)]
+        points.append((width, height))
         shade = 1.5 - layer * 0.4
         draw.polygon(points, fill=tuple(min(255, int(c * shade)) for c in (red, green, blue)))
     return image

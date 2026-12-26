@@ -22,6 +22,11 @@ def extension(name):
     return os.path.splitext(name)[1].lower()
 
 
+def kind_of(name):
+    """Return "photo" or "video" for a file that is already in a batch."""
+    return "photo" if extension(name) in PHOTO_EXTENSIONS else "video"
+
+
 def media_kind(name):
     """Return "photo", "video", or None when the file can't be used."""
     ext = extension(name)

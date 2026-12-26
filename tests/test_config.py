@@ -63,3 +63,15 @@ def test_read_only_destination_is_refused(tmp_path, folders, monkeypatch):
     monkeypatch.setattr(module.tempfile, "TemporaryFile", fail)
     with pytest.raises(ConfigError, match="can't be saved"):
         Config(tmp_path / "config.json").update(*folders)
+
+
+def test_preferences_are_kept_when_other_settings_change(tmp_path):
+    config = Config(tmp_path / "config.json")
+    config.update_preferences({"theme": "light"})
+    (tmp_path / "source").mkdir()
+    config.update(str(tmp_path / "source"), str(tmp_path / "destination"))
+    config.update_clock_corrections({"Cam": 3})
+    saved = Config(tmp_path / "config.json")
+    assert saved.preferences == {"theme": "light"} and saved.clock_corrections == {"Cam": 3}
+    with pytest.raises(ConfigError):
+        saved.update_preferences({"x": "y" * 20_000})

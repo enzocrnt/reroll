@@ -128,7 +128,7 @@ def test_caption_round_trip(store, items):
 def test_remove_uses_the_recycle_bin(store, items, monkeypatch):
     batch = store.create("2024-01-01", items("a.jpg"))
     sent = []
-    monkeypatch.setattr(module, "send2trash", sent.append)
+    monkeypatch.setattr(module, "recycle", sent.append)
     store.remove(batch["key"])
     assert sent == [os.path.join(store.folder, batch["key"])]
 

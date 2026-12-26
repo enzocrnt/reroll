@@ -28,14 +28,14 @@ def studio(tmp_path, make_media):
 
 
 def upload_batch(studio):
-    key = studio.create_batch("2024-01-01", [i["id"] for i in studio.pick("2024-01-01", count=2)])["key"]
+    key = studio.create_batch([i["id"] for i in studio.pick("2024-01-01", count=2)])["key"]
     studio.start_upload(key)
     wait_until(lambda: not studio.upload_status()["running"])
     return key
 
 
 def fake_upload(result, submit=True):
-    def upload(paths, caption, profile_dir, on_progress, on_submit):
+    def upload(paths, caption, profile_dir, on_progress, on_submit, shape):
         on_progress("Sharing")
         if submit:
             on_submit()
@@ -90,11 +90,13 @@ def test_batches_that_were_not_posted_stay_queued(studio, result, submit, status
     app = studio(fake_upload(result, submit))
     key = upload_batch(app)
     assert [(b["key"], b["status"]) for b in app.batches()] == [(key, status)]
+    assert len(app.pick("2024-01-01")) == 3  # Queued files aren't suggested again.
+    app.remove_batch(key)
     assert len(app.pick("2024-01-01")) == 5
 
 
 def test_crash_after_share_leaves_the_batch_unconfirmed(studio):
-    def upload(paths, caption, profile_dir, on_progress, on_submit):
+    def upload(paths, caption, profile_dir, on_progress, on_submit, shape):
         on_submit()
         raise RuntimeError("crash")
 
@@ -108,13 +110,13 @@ def test_crash_after_share_leaves_the_batch_unconfirmed(studio):
 def test_only_one_upload_runs_and_its_batch_is_protected(studio):
     release = []
 
-    def upload(paths, caption, profile_dir, on_progress, on_submit):
+    def upload(paths, caption, profile_dir, on_progress, on_submit, shape):
         wait_until(lambda: release)
         return "posted", ""
 
     app = studio(upload)
     ids = [item["id"] for item in app.pick("2024-01-01", count=1)]
-    key = app.create_batch("2024-01-01", ids)["key"]
+    key = app.create_batch(ids)["key"]
     app.start_upload(key)
     try:
         for action in (app.start_upload, app.remove_batch, app.mark_posted):

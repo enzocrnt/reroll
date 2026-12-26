@@ -1,16 +1,21 @@
 """The app's logic, independent of how it is displayed."""
 
 import datetime
+import hashlib
 import os
 import threading
 
 from reroll import uploader
+from reroll.activity import note
 from reroll.batches import STAGED, UNCONFIRMED, BatchError, BatchStore
 from reroll.config import Config, ConfigError
 from reroll.history import PostHistory, fingerprint
 from reroll.media_index import MediaIndex, ScanCancelled, SourceUnavailable
-from reroll.media_types import HEIC_SUPPORTED, MAX_BATCH_SIZE
-from reroll.thumbnails import thumbnail
+from reroll.media_types import HEIC_SUPPORTED, MAX_BATCH_SIZE, kind_of
+from reroll.thumbnails import SMALL, thumbnail
+
+PERIODS = {"day", "range", "days", "month", "year", "all", "anniversary"}
+_COPY = "copy:"
 
 
 class StudioError(Exception):
@@ -33,7 +38,7 @@ class Studio:
         self._upload = upload
         self._lock = threading.Lock()
         self._scan_number = 0
-        self._scan = {"running": False, "checked": 0, "error": "", "completed": 0}
+        self._scan = {"running": False, "checked": 0, "error": "", "completed": 0, "finishedAt": ""}
         self._upload_status = {"running": False, "key": "", "message": "", "result": ""}
 
     # Folders
@@ -49,6 +54,7 @@ class Studio:
             "destinationConnected": os.path.isdir(self.config.destination_dir),
             "heicSupported": HEIC_SUPPORTED,
             "maxBatchSize": MAX_BATCH_SIZE,
+            "preferences": self.config.preferences,
             "scan": self.scan_status(),
         }
 
@@ -60,6 +66,9 @@ class Studio:
         self.config.update(source, destination)
         self.start_scan()
         return self.state()
+
+    def save_preferences(self, preferences):
+        self.config.update_preferences(preferences)
 
     # Media index
 
@@ -90,11 +99,17 @@ class Studio:
         except SourceUnavailable:
             error = "The source folder was disconnected during the scan."
         except Exception as problem:
-            print(f"[Scan] {type(problem).__name__}: {problem}")
+            note(f"[Scan] {type(problem).__name__}: {problem}")
             error = "The scan stopped unexpectedly. Try Rescan."
         with self._lock:
             if is_current():
-                self._scan.update(running=False, error=error, completed=self._scan["completed"] + 1)
+                self._scan.update(
+                    running=False,
+                    error=error,
+                    completed=self._scan["completed"] + 1,
+                    finishedAt=datetime.datetime.now().isoformat(timespec="seconds"),
+                )
+                note(error or f"Checked the source folder: {self._scan['checked']:,} files.")
 
     def _import_posted_batches(self):
         try:
@@ -125,34 +140,67 @@ class Studio:
     def calendar(self):
         return self.index.calendar(self.config.source_dir) if self.config.is_complete else {}
 
-    def pick(self, day, kind="all", count=MAX_BATCH_SIZE, exclude_ids=(), include_posted=False):
-        """Pick random media for a day. This only reads the index, never the source folder."""
+    def pick(self, days, kind="all", count=MAX_BATCH_SIZE, exclude_ids=(), include_posted=False, include_queued=False, spread=False, editing=None, avoid_ids=()):
+        """Pick random media from one day, several days, or every day (None).
+
+        This only reads the index, never the source folder. Files waiting in the queue are
+        left out, except those of the batch being edited, unless `include_queued` is set.
+        """
         self._require_folders(destination=False)
-        _check_day(day)
+        for day in [days] if isinstance(days, str) else days or ():
+            _check_day(day)
         if kind not in ("all", "photo", "video"):
             raise StudioError("Choose all media, photos, or videos.")
-        posted = set() if include_posted else self.history.all()
+        used = set() if include_posted else self.history.all()
+        if not include_queued and os.path.isdir(self.config.destination_dir):
+            used |= self._batches().staged_fingerprints(except_key=editing)
         items = self.index.pick(
             self.config.source_dir,
-            day,
+            days,
             kind,
             min(int(count), MAX_BATCH_SIZE),
             exclude_ids,
-            skip=lambda item: fingerprint(item["name"], item["size"]) in posted,
+            skip=lambda item: fingerprint(item["name"], item["size"]) in used,
+            spread=spread,
+            avoid_ids=avoid_ids,
         )
-        return [{key: item[key] for key in ("id", "name", "kind")} for item in items]
+        return [self._describe(item) for item in items]
+
+    def _describe(self, item):
+        hours = self.config.clock_corrections.get(item["camera"], 0)
+        taken = datetime.datetime.fromisoformat(item["recorded_at"]) + datetime.timedelta(hours=hours)
+        return {"id": item["id"], "name": item["name"], "kind": item["kind"], "takenAt": taken.isoformat()}
+
+    def posted_days(self):
+        """Days with at least one photo that has been posted."""
+        if not self.config.is_complete:
+            return []
+        posted = self.history.all()
+        rows = self.index.fingerprint_rows(self.config.source_dir) if posted else []
+        return sorted({row["taken_on"] for row in rows if fingerprint(row["name"], row["size"]) in posted})
 
     def media_file(self, media_id):
         """Return (source folder, relative path) for serving an original file."""
         item = self.index.get(self.config.source_dir, media_id)
         return (self.config.source_dir, item["rel_path"]) if item else None
 
-    def thumbnail(self, media_id):
+    def thumbnail(self, media_id, size=SMALL):
         item = self.index.get(self.config.source_dir, media_id)
         if not item or item["kind"] != "photo":
             return None
         source = os.path.join(self.config.source_dir, item["rel_path"])
-        return thumbnail(self.thumbnail_dir, source, item["id"], item["mtime_ns"])
+        return thumbnail(self.thumbnail_dir, source, f"{item['id']}_{item['mtime_ns']}", size)
+
+    def batch_file(self, key, name):
+        return self._batches().media_file(key, name)
+
+    def batch_thumbnail(self, key, name, size=SMALL):
+        path = self.batch_file(key, name)
+        if not path or kind_of(name) != "photo":
+            return None
+        details = os.stat(path)
+        identity = f"{path}|{details.st_size}|{details.st_mtime_ns}"
+        return thumbnail(self.thumbnail_dir, path, "batch_" + hashlib.sha1(identity.encode()).hexdigest(), size)
 
     # Batches
 
@@ -163,23 +211,72 @@ class Studio:
     def batches(self):
         return self._batches().list_staged()
 
-    def create_batch(self, day, media_ids):
+    def posted_batches(self):
+        return self._batches().list_posted()
+
+    def create_batch(self, media_ids, caption=None, period=None, shape=None):
         self._require_folders()
-        _check_day(day)
-        items = [self.index.get(self.config.source_dir, media_id) for media_id in media_ids]
-        if None in items or len(set(media_ids)) != len(media_ids):
-            raise StudioError("The selection is out of date. Reroll and try again.")
+        items = [self._indexed(media_id) for media_id in _check_unique(media_ids)]
+        first_day = min((item["taken_on"] for item in items), default=datetime.date.today().isoformat())
         return self._batches().create(
-            day,
-            [
-                {
-                    "path": os.path.join(self.config.source_dir, item["rel_path"]),
-                    "name": item["name"],
-                    "size": item["size"],
-                }
-                for item in items
-            ],
+            first_day,
+            [self._to_copy(item) for item in items],
+            None if caption is None else str(caption),
+            _check_period(period),
+            _check_shape(shape),
         )
+
+    def batch_contents(self, key):
+        """List a queued batch's files for editing, matched to the originals where possible.
+
+        A file whose original can't be found is listed by its copy, as "copy:<file name>".
+        """
+        self._require_editable(key)
+        by_path, by_print = {}, {}
+        for row in self.index.fingerprint_rows(self.config.source_dir):
+            by_path[row["rel_path"]] = row
+            by_print.setdefault(fingerprint(row["name"], row["size"]), row)
+        items, seen = [], set()
+        for file in self._batches().contents(key):
+            row = by_path.get(file["source"])
+            if not row or fingerprint(row["name"], row["size"]) != file["fingerprint"]:
+                row = by_print.get(file["fingerprint"])
+            if row and row["id"] not in seen and os.path.isfile(os.path.join(self.config.source_dir, row["rel_path"])):
+                seen.add(row["id"])
+                items.append(self._describe(self.index.get(self.config.source_dir, row["id"])))
+            else:
+                items.append(
+                    {"id": _COPY + file["stored"], "name": file["name"], "kind": kind_of(file["name"]), "takenAt": ""}
+                )
+        return items
+
+    def update_batch(self, key, media_ids, period=None, shape=None):
+        self._require_editable(key)
+        store = self._batches()
+        copies = {_COPY + file["stored"]: file for file in store.contents(key)}
+        items = [
+            copies[media_id] if media_id in copies else self._to_copy(self._indexed(media_id))
+            for media_id in _check_unique(media_ids)
+        ]
+        return store.update(key, items, _check_period(period), _check_shape(shape))
+
+    def save_shape(self, key, shape):
+        self._require_idle(key)
+        self._batches().save_shape(key, _check_shape(shape))
+
+    def _indexed(self, media_id):
+        item = self.index.get(self.config.source_dir, media_id)
+        if not item:
+            raise StudioError("The selection is out of date. Reroll and try again.")
+        return item
+
+    def _to_copy(self, item):
+        return {
+            "path": os.path.join(self.config.source_dir, item["rel_path"]),
+            "name": item["name"],
+            "size": item["size"],
+            "source": item["rel_path"],
+        }
 
     def save_caption(self, key, caption):
         self._batches().save_caption(key, str(caption))
@@ -193,7 +290,7 @@ class Studio:
         self._finish_posted(self._batches(), key)
 
     def batch_folder(self, key):
-        return self._batches().path(key)
+        return self._batches().path(key, posted=True)
 
     def _finish_posted(self, store, key):
         self.history.add(store.mark_posted(key))
@@ -224,6 +321,7 @@ class Studio:
                 paths,
                 batch["caption"],
                 self.profile_dir,
+                shape=batch["shape"],
                 on_progress=lambda text: self._upload_status.update(message=text),
                 # Saved before Share is clicked, so a crash can't make a sent post look unsent.
                 on_submit=lambda: store.mark_unconfirmed(key),
@@ -233,8 +331,9 @@ class Studio:
             elif result == uploader.FAILED and batch["status"] == STAGED:
                 store.mark_staged(key)
         except Exception as error:
-            print(f"[Upload] {type(error).__name__}: {error}")
+            note(f"[Upload] {type(error).__name__}: {error}")
             result, message = UNCONFIRMED, "The upload stopped unexpectedly. Check your profile before trying again."
+        note(f"[Upload] {key}: {result}. {message}")
         self._upload_status.update(running=False, message=message, result=result)
 
     def upload_status(self):
@@ -250,9 +349,39 @@ class Studio:
         if destination and not os.path.isdir(self.config.destination_dir):
             raise StudioError("The destination folder isn't available. Reconnect its drive or choose another folder.")
 
+    def _require_editable(self, key):
+        self._require_folders()
+        self._require_idle(key)
+        if self._batches().get(key)["status"] != STAGED:
+            raise StudioError("This batch may already be on Instagram, so it can't be edited.")
+
     def _require_idle(self, key):
         if self._upload_status["running"] and self._upload_status["key"] == key:
             raise StudioError("This batch is uploading.")
+
+
+def _check_unique(media_ids):
+    if len(set(media_ids)) != len(media_ids):
+        raise StudioError("The selection is out of date. Reroll and try again.")
+    return media_ids
+
+
+def _check_shape(shape):
+    if shape is not None and shape not in uploader.SHAPES:
+        raise StudioError("Choose one of the listed photo shapes.")
+    return shape
+
+
+def _check_period(period):
+    """Periods are chosen and named by the interface. Only their format is checked here."""
+    if period is None:
+        return None
+    if not isinstance(period, dict) or period.get("kind") not in PERIODS:
+        raise StudioError("Choose a valid time period.")
+    days = [str(day) for day in period.get("days") or ()]
+    for day in days:
+        _check_day(day)
+    return {"kind": period["kind"], "days": days}
 
 
 def _check_day(day):

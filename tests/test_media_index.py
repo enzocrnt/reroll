@@ -159,12 +159,12 @@ def test_damaged_photo_falls_back_to_modified_date(source, index, make_media):
 def test_thumbnails_are_small_cached_jpegs(tmp_path, extension):
     photo = tmp_path / f"large.{extension}"
     Image.new("RGB", (1600, 1200), "teal").save(photo)
-    path = thumbnail(str(tmp_path / "cache"), str(photo), 1, 2)
+    path = thumbnail(str(tmp_path / "cache"), str(photo), "1_2")
     with Image.open(path) as image:
         assert image.format == "JPEG"
         assert max(image.size) == 480
     photo.unlink()
-    assert thumbnail(str(tmp_path / "cache"), str(photo), 1, 2) == path
+    assert thumbnail(str(tmp_path / "cache"), str(photo), "1_2") == path
 
 
 def test_simultaneous_requests_for_one_thumbnail_all_succeed(tmp_path):
@@ -173,7 +173,7 @@ def test_simultaneous_requests_for_one_thumbnail_all_succeed(tmp_path):
     with ThreadPoolExecutor(8) as pool:
         for media_id in range(5):
             jobs = [
-                pool.submit(thumbnail, str(tmp_path / "cache"), str(photo), media_id, 1) for _ in range(8)
+                pool.submit(thumbnail, str(tmp_path / "cache"), str(photo), str(media_id)) for _ in range(8)
             ]
             for job in jobs:
                 with open(job.result(), "rb") as file:
@@ -185,5 +185,5 @@ def test_thumbnail_follows_the_photo_rotation(tmp_path):
     exif = Image.Exif()
     exif[0x0112] = 6
     Image.new("RGB", (1200, 600), "teal").save(photo, exif=exif)
-    with Image.open(thumbnail(str(tmp_path / "cache"), str(photo), 1, 1)) as image:
+    with Image.open(thumbnail(str(tmp_path / "cache"), str(photo), "1_1")) as image:
         assert image.size == (240, 480)

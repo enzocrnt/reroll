@@ -16,12 +16,14 @@ class Config:
         self.path = str(path)
         self.source_dir = ""
         self.destination_dir = ""
+        self.preferences = {}  # Choices made in the interface, such as the theme.
         self.clock_corrections = {}  # {"camera model": hours to add}
         try:
             with open(self.path, encoding="utf-8") as file:
                 saved = json.load(file)
             self.source_dir = str(saved.get("source_dir") or "")
             self.destination_dir = str(saved.get("vault_dir") or "")
+            self.preferences = _clean_preferences(saved.get("preferences") or {})
             self.clock_corrections = _clean_corrections(saved.get("clock_corrections") or {})
         except (OSError, ValueError, AttributeError, ConfigError):
             pass
@@ -36,23 +38,37 @@ class Config:
         _check_source(source_dir)
         _check_separate(source_dir, destination_dir)
         _check_destination(destination_dir)
-        self._save(source_dir, destination_dir, self.clock_corrections)
+        self._save(source_dir=source_dir, destination_dir=destination_dir)
 
     def update_clock_corrections(self, corrections):
-        self._save(self.source_dir, self.destination_dir, _clean_corrections(corrections))
+        self._save(clock_corrections=_clean_corrections(corrections))
 
-    def _save(self, source_dir, destination_dir, corrections):
+    def update_preferences(self, preferences):
+        self._save(preferences=_clean_preferences(preferences))
+
+    def _save(self, **changes):
+        values = {
+            name: changes.get(name, getattr(self, name))
+            for name in ("source_dir", "destination_dir", "clock_corrections", "preferences")
+        }
         settings = {
-            "source_dir": source_dir,
-            "vault_dir": destination_dir,
-            "clock_corrections": corrections,
+            "source_dir": values["source_dir"],
+            "vault_dir": values["destination_dir"],
+            "clock_corrections": values["clock_corrections"],
+            "preferences": values["preferences"],
         }
         temporary = self.path + ".tmp"
         with open(temporary, "w", encoding="utf-8") as file:
             json.dump(settings, file, indent=4)
         os.replace(temporary, self.path)
-        self.source_dir, self.destination_dir = source_dir, destination_dir
-        self.clock_corrections = corrections
+        for name, value in values.items():
+            setattr(self, name, value)
+
+
+def _clean_preferences(preferences):
+    if not isinstance(preferences, dict) or len(json.dumps(preferences)) > 10_000:
+        raise ConfigError("These choices can't be saved.")
+    return preferences
 
 
 def _clean_corrections(corrections):

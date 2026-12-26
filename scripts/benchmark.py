@@ -62,6 +62,7 @@ def main():
         print(f"Original reroll search: {median_time(lambda: original_search(source), 3) * 1000:9.1f} ms")
         print(f"First scan:             {median_time(lambda: index.scan(source), 1) * 1000:9.1f} ms")
         print(f"Later scan:             {median_time(lambda: index.scan(source), 3) * 1000:9.1f} ms")
+        print(f"Reroll, all time:       {median_time(lambda: index.pick(source, None, spread=True), 10) * 1000:9.1f} ms")
         print(f"Indexed reroll:         {median_time(lambda: index.pick(source, TARGET), 50) * 1000:9.1f} ms")
 
 

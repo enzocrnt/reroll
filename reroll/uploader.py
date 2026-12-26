@@ -9,18 +9,24 @@ import time
 from selenium import webdriver
 from selenium.common.exceptions import (
     ElementClickInterceptedException,
+    InvalidSessionIdException,
+    NoSuchWindowException,
     SessionNotCreatedException,
     StaleElementReferenceException,
     WebDriverException,
 )
 from selenium.webdriver.common.by import By
 
+from reroll.activity import note
 from reroll.media_types import MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
 
 POSTED, FAILED, UNCONFIRMED = "posted", "failed", "unconfirmed"
 
 INSTAGRAM_URL = "https://www.instagram.com/"
 MAX_CAPTION_LENGTH = 2200
+
+# Photo shapes, with the name each one has on Instagram's crop screen.
+SHAPES = {"square": "1:1", "portrait": "4:5", "landscape": "16:9", "original": "Original"}
 
 # Everything that depends on Instagram's page is here. Each entry lists the preferred
 # XPath first; the others are only tried when it can't be found.
@@ -29,6 +35,10 @@ SELECTORS = {
     "create": ["//*[@aria-label='New post' or @aria-label='Create']"],
     "post_menu_item": ["//span[normalize-space()='Post']", "//span[contains(text(), 'Post')]"],
     "file_input": [f"{_DIALOG}//input[@type='file']", "//input[@type='file']"],
+    "crop": [
+        f"{_DIALOG}//*[@aria-label='Select crop' or @aria-label='Select Crop']",
+        f"{_DIALOG}//*[contains(@aria-label, 'crop') or contains(@aria-label, 'Crop')]",
+    ],
     "next": [
         f"{_DIALOG}//*[@role='button' or self::button][normalize-space()='Next']",
         "//div[contains(text(), 'Next')]",
@@ -84,6 +94,7 @@ def upload_carousel(
     profile_dir,
     on_progress=lambda message: None,
     on_submit=lambda: None,
+    shape=None,
     url=INSTAGRAM_URL,
     headless=False,
     timeouts=Timeouts,
@@ -92,33 +103,43 @@ def upload_carousel(
 
     FAILED means nothing was shared, so trying again is safe. UNCONFIRMED means Share was
     clicked but Instagram never confirmed it, so the user should check before trying again.
+    `shape` is one of SHAPES, or None to keep the shape Instagram suggests.
     """
     submitted = False
     driver = None
+    step = "Starting"
+
+    def progress(message):
+        nonlocal step
+        step = message
+        on_progress(message)
+
     try:
         check_upload(paths, caption)
-        on_progress("Opening Chrome")
+        progress("Opening Chrome")
         driver = _open_chrome(profile_dir, headless)
         page = _Page(driver, timeouts)
 
-        on_progress("Opening Instagram")
+        progress("Opening Instagram")
         driver.get(url)
-        create = page.wait_for_login(on_progress)
+        create = page.wait_for_login(progress)
 
-        on_progress(f"Adding {len(paths)} file(s)")
+        progress(f"Adding {len(paths)} file(s)")
         page.click(create)
         page.open_post_form()
         page.find("file_input", visible=False).send_keys("\n".join(os.path.abspath(path) for path in paths))
 
-        on_progress("Preparing the post")
+        progress("Preparing the post")
+        if shape:
+            page.choose_shape(SHAPES[shape])
         caption_box = page.advance_to_caption()
 
         if caption:
-            on_progress("Writing the caption")
+            progress("Writing the caption")
             page.write_caption(caption_box, caption)
 
         share = page.find("share")
-        on_progress("Sharing")
+        progress("Sharing")
         on_submit()
         submitted = True
         page.click(share)
@@ -126,9 +147,12 @@ def upload_carousel(
     except UploadError as error:
         return FAILED, str(error)
     except Exception as error:  # Selenium raises many types; what matters is whether Share was clicked.
-        print(f"[Upload] {type(error).__name__}: {error}")
+        reason = (getattr(error, "msg", None) or str(error)).strip().splitlines()[:1]
+        note(f"[Upload] Stopped at “{step}”. {type(error).__name__}: {''.join(reason)}")
         if submitted:
             return UNCONFIRMED, _CHECK_INSTAGRAM
+        if isinstance(error, (NoSuchWindowException, InvalidSessionIdException)):
+            return FAILED, f"The Chrome window closed at “{step}”, so nothing was shared. Keep it open until Reroll says it's done."
         return FAILED, "Chrome closed or stopped responding before the post was shared."
     finally:
         if driver:
@@ -157,12 +181,12 @@ def _open_chrome(profile_dir, headless):
         service = webdriver.ChromeService(popen_kw={"creation_flags": flags})
         return webdriver.Chrome(options=options, service=service)
     except SessionNotCreatedException as error:
-        print(f"[Upload] {error}")
+        note(f"[Upload] {(error.msg or '').splitlines()[:1]}")
         raise UploadError(
             "Chrome couldn't start. Close any Chrome window left open by an earlier upload, then try again."
         ) from error
     except WebDriverException as error:
-        print(f"[Upload] {error}")
+        note(f"[Upload] {(error.msg or '').splitlines()[:1]}")
         raise UploadError("Chrome couldn't start. Check that Google Chrome is installed and up to date.") from error
 
 
@@ -201,10 +225,21 @@ class _Page:
         create = _poll(lambda: self.look_for("create"), self.timeouts.login_notice)
         if create is None:
             on_progress("Log in to Instagram in the Chrome window")
-            create = _poll(lambda: self.look_for("create"), self.timeouts.login)
+            create = _poll(self._look_for_create_in_any_tab, self.timeouts.login)
         if create is None:
             raise UploadError("Instagram wasn't logged in within 5 minutes. Try again when you're ready.")
         return create
+
+    def _look_for_create_in_any_tab(self):
+        """Logging in can close the first tab and continue in another one."""
+        try:
+            return self.look_for("create")
+        except NoSuchWindowException:
+            tabs = self.driver.window_handles
+            if not tabs:
+                raise
+            self.driver.switch_to.window(tabs[-1])
+            return None
 
     def open_post_form(self):
         """Some accounts get a menu after Create, and others go straight to the form."""
@@ -219,6 +254,34 @@ class _Page:
             found = self.find("post_menu_item")
         if found != "form":
             self.click(found)
+
+    def choose_shape(self, label):
+        """Pick the photo shape on the crop screen. It applies to every file in the post."""
+        start = time.monotonic()
+
+        def crop_control():
+            notice = self.look_for("notice")  # Shown over the crop screen when there's a video.
+            if notice:
+                self.click(notice)
+                return None
+            if self.look_for("error", fallbacks=True):
+                raise UploadError("Instagram couldn't open one of these files.")
+            return self.look_for("crop", fallbacks=time.monotonic() - start > self.timeouts.element)
+
+        control = _poll(crop_control, self.timeouts.processing)
+        if control:
+            self.click(control)
+            option = _poll(lambda: self._shape_option(label), self.timeouts.element)
+            if option:
+                self.click(option)
+                return
+        raise UploadError("Couldn't set the photo shape on Instagram, so nothing was shared. Its page may have changed.")
+
+    def _shape_option(self, label):
+        for element in self.driver.find_elements(By.XPATH, f"{_DIALOG}//*[normalize-space(text())='{label}']"):
+            if element.is_displayed():
+                return element
+        return None
 
     def advance_to_caption(self):
         """Click Next through the crop and edit screens until the caption box appears."""
