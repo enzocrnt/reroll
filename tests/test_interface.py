@@ -6,6 +6,7 @@ import threading
 
 import pytest
 from selenium import webdriver
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -53,7 +54,7 @@ class Page:
         element.click()
 
     def wait(self, check):
-        return WebDriverWait(self.driver, 15, 0.05).until(lambda _: check())
+        return WebDriverWait(self.driver, 15, 0.05, [StaleElementReferenceException]).until(lambda _: check())
 
     def go(self, name):
         self.click(f"[data-go={name}]")
@@ -64,6 +65,10 @@ class Page:
     def previewed(self, where="create"):
         return self.driver.execute_script(
             f"return document.querySelector('#{where}Preview .slide:not([inert]) img')?.alt")
+
+    def caption(self):
+        """Read in one step, because opening the page replaces the box."""
+        return self.driver.execute_script("return document.querySelector('#caption')?.value ?? ''")
 
     def reroll(self):
         before = self.names()
@@ -164,7 +169,24 @@ def test_save_then_view_queue_and_write_a_caption(page):
     assert page.one("#queuePreview .post-caption").text.endswith("Hello #dump")
     page.go("create")
     page.go("queue")
-    page.wait(lambda: page.one("#caption").get_attribute("value").endswith("Hello #dump"))
+    page.wait(lambda: page.caption().endswith("Hello #dump"))
+
+
+def test_typing_survives_a_slow_refresh(page):
+    page.save()
+    page.driver.execute_script("""
+        const real = eel.get_batches;
+        eel.get_batches = () => async () => { const r = await real()(); await new Promise(f => setTimeout(f, 700)); return r; };""")
+    page.click("#viewQueue")
+    page.wait(lambda: page.all("#caption"))
+    box = page.one("#caption")
+    box.send_keys(" typed early")
+    page.driver.execute_async_script("setTimeout(arguments[0], 1500)")
+    assert box.get_attribute("value").endswith(" typed early")
+    page.go("create")
+    page.go("queue")
+    page.driver.execute_async_script("setTimeout(arguments[0], 1000)")
+    assert page.caption().endswith(" typed early")
 
 
 def test_edit_a_queued_batch(page):
@@ -201,7 +223,7 @@ def test_edit_a_queued_batch(page):
     assert changed[0] != original[0] and changed[1:] == original[1:]
     page.click("#saveButton")
     page.wait(lambda: page.previewed("queue") == changed[0])
-    assert page.one("#caption").get_attribute("value").endswith(" mine")
+    assert page.caption().endswith(" mine")
     page.go("create")
     assert not page.one("#editBanner").is_displayed()
     assert color("#rerollButton") == violet

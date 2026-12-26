@@ -15,14 +15,23 @@ let openKey = '';
 let upload = { running: false, key: '', message: '', result: '' };
 let preview;
 const captionTimers = new Map();
+const typedAt = new Map();      // When each caption was last typed in, to spot words newer than a refresh.
 
 const opened = () => batches.find(batch => batch.key === openKey);
 const isUploading = batch => upload.running && upload.key === batch.key;
 
-export async function loadBatches() {
+/** Refresh the queue. It is only redrawn when something changed, so it never interrupts typing. */
+export async function loadBatches({ redraw = false } = {}) {
     await Promise.all([...captionTimers.keys()].map(saveCaption));  // Don't reload over words being saved.
     const { configured, destinationConnected } = app.state;
-    batches = configured && destinationConnected ? await call('get_batches') : [];
+    const started = performance.now();
+    const fresh = configured && destinationConnected ? await call('get_batches') : [];
+    for (const batch of fresh) {  // Keep words typed while the list was loading.
+        const current = batches.find(item => item.key === batch.key);
+        if (current && typedAt.get(batch.key) >= started) batch.caption = current.caption;
+    }
+    if (!redraw && batches.length && JSON.stringify(fresh) === JSON.stringify(batches)) return;
+    batches = fresh;
     $('queueCount').textContent = batches.length;
     $('queueCount').hidden = !batches.length;
     render();
@@ -67,6 +76,7 @@ function createCard(batch) {
     const box = el('textarea', { id: 'caption', rows: 5, maxLength: CAPTION_LIMIT, value: batch.caption, disabled: active, placeholder: 'Write a caption' });
     box.addEventListener('input', () => {
         batch.caption = box.value;
+        typedAt.set(batch.key, performance.now());
         preview.caption(batch.caption);
         showCount();
         clearTimeout(captionTimers.get(batch.key));
@@ -107,7 +117,8 @@ async function saveCaption(key) {
     if (!captionTimers.has(key)) return;
     clearTimeout(captionTimers.get(key));
     captionTimers.delete(key);
-    await call('save_caption', key, batches.find(batch => batch.key === key).caption);
+    const batch = batches.find(item => item.key === key);
+    if (batch) await call('save_caption', key, batch.caption);
 }
 
 async function postBatch(batch) {
@@ -140,7 +151,7 @@ export async function watchUpload() {
     }
     $('uploadBar').hidden = true;
     if (upload.message) toast(upload.message);
-    await loadBatches();
+    await loadBatches({ redraw: true });
     app.postedDays = new Set(await call('get_posted_days'));
 }
 
@@ -168,7 +179,7 @@ export function startQueue() {
         batch.shape = shape;
         render();
     }));
-    document.addEventListener('batches-changed', handle(loadBatches));
+    document.addEventListener('batches-changed', handle(() => loadBatches()));
     $('uploadBar').addEventListener('click', handle(() => showPage('queue', upload.key)));
     $('queueCreate').addEventListener('click', handle(() => showPage('create')));
 }
@@ -176,6 +187,7 @@ export function startQueue() {
 pages.queue = {
     async enter(key, highlight = false) {
         if (key) openKey = key;
+        render();
         await loadBatches();
         const card = [...$('queueList').children].find(item => item.dataset.key === key);
         if (!card) return;
