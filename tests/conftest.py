@@ -1,0 +1,30 @@
+import datetime
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+
+@pytest.fixture
+def make_media():
+    """Create a small file with a known modified date. Photos are real images."""
+
+    def make(path, day="2024-01-01", exif_day=None, color="navy"):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".heic"}:
+            exif = Image.Exif()
+            if exif_day:
+                exif.get_ifd(0x8769)[0x9003] = exif_day.replace("-", ":") + " 12:00:00"
+            Image.new("RGB", (64, 48), color).save(path, exif=exif)
+        else:
+            path.write_bytes(b"not a real video " + path.name.encode())
+        stamp = datetime.datetime.fromisoformat(day + "T12:00:00").timestamp()
+        os.utime(path, (stamp, stamp))
+        return path
+
+    return make
