@@ -83,6 +83,10 @@ class Page:
         self.click("#saveButton")
         self.wait(self.one("#savedPopup").is_displayed)
 
+    def queue_is_open(self):
+        """The queue is drawn before it's shown, so a visible caption box is ready to use."""
+        return self.driver.execute_script("return Boolean(document.querySelector('#caption')?.checkVisibility())")
+
     def month(self):
         self.click("#periods button:nth-child(3)")
         self.wait(lambda: len(self.names()) == 20)
@@ -163,7 +167,8 @@ def test_save_then_view_queue_and_write_a_caption(page):
     page.save()
     assert page.one("#savedTitle").text == "20 files saved to your queue"
     page.click("#viewQueue")
-    page.wait(lambda: page.previewed("queue") == saved[0])
+    page.wait(page.queue_is_open)
+    assert page.previewed("queue") == saved[0]
     box = page.one("#caption")
     box.send_keys("\nHello #dump")
     assert page.one("#queuePreview .post-caption").text.endswith("Hello #dump")
@@ -178,7 +183,7 @@ def test_typing_survives_a_slow_refresh(page):
         const real = eel.get_batches;
         eel.get_batches = () => async () => { const r = await real()(); await new Promise(f => setTimeout(f, 700)); return r; };""")
     page.click("#viewQueue")
-    page.wait(lambda: page.all("#caption"))
+    page.wait(page.queue_is_open)
     box = page.one("#caption")
     box.send_keys(" typed early")
     page.driver.execute_async_script("setTimeout(arguments[0], 1500)")
@@ -197,7 +202,7 @@ def test_edit_a_queued_batch(page):
     page.month()
     page.save()
     page.click("#viewQueue")
-    page.wait(lambda: page.all("#caption"))
+    page.wait(page.queue_is_open)
     page.one("#caption").send_keys(" mine")
     edit = "//section[@data-page='queue']//button[normalize-space()='Edit']"
     page.driver.find_element(By.XPATH, edit).click()
@@ -212,7 +217,8 @@ def test_edit_a_queued_batch(page):
     page.click("#cancelEdit")
     page.wait(page.one("#confirmDialog").is_displayed)
     page.click("#confirmButton")
-    page.wait(lambda: page.previewed("queue") == original[0])
+    page.wait(page.queue_is_open)
+    assert page.previewed("queue") == original[0]
 
     page.driver.find_element(By.XPATH, edit).click()
     page.wait(page.one("#editBanner").is_displayed)

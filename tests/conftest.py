@@ -43,5 +43,7 @@ def pytest_terminal_summary(terminalreporter):
     """On GitHub, show why a test failed on the run's page, not only in its log."""
     if os.environ.get("GITHUB_ACTIONS"):
         for report in terminalreporter.stats.get("failed", []) + terminalreporter.stats.get("error", []):
-            reason = report.longreprtext[-900:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+            # Keep the failing lines and errors, without Chrome's long list of addresses.
+            lines = [line for line in report.longreprtext.splitlines() if line[:1] in ">E" or ".py:" in line]
+            reason = "\n".join(line for line in lines if " 0x" not in line)[-1500:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
             terminalreporter.write_line(f"::error title={report.nodeid.split('::')[-1]}::{reason}")
