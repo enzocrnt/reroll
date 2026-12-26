@@ -2,6 +2,47 @@
 
 Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are described on the [Releases page](https://github.com/enzocrnt/reroll/releases).
 
+## v3.1.0 - A New Look, a Post Preview & Longer Dumps
+
+*Not released yet*
+
+### Highlights
+
+- **New purple interface:** Separate pages for Create, Queue, Posted, Calendar and Settings, with dark and light themes
+- **See the post before you post it:** An Instagram-style preview follows your photos, order, caption and shape
+- **More than one day:** Make a set from a range, several days, a month, a year, all time, or this date in past years
+
+### Added
+
+- Photo shape for each post: square, 4:5, wide or original
+- Editing for batches in the queue: rearrange, replace or change the number of photos, and keep the caption
+- Undo for rerolls
+- Large view of any photo or video
+- Options for which time periods and details appear on the Create page, plus "Oldest first"
+- Posted page with everything you've posted, and a calendar that marks days you've already posted from
+- Activity log in Settings
+
+### Changed
+
+- Sets from longer periods are spread evenly, so one busy day doesn't take over
+- Rerolls prefer photos you haven't just seen, and skip photos already in the queue
+- Your choices are remembered the next time you open Reroll
+
+### Fixed
+
+- Opening Reroll twice no longer starts a second copy, which could interrupt a post
+- Closing Reroll during a post now lets the post finish first
+- If Chrome's window closes during a post, Reroll says at which step
+- Logging in to Instagram can continue in a new tab
+- Removing a batch no longer risks deleting it permanently. Windows does that without asking when a path is too long or the Recycle Bin can't hold it, so Reroll now stops and explains
+- Photos no longer fail to load when the page changes while they're loading
+
+### Known limits
+
+- Choosing a photo shape relies on Instagram's crop control. If Reroll can't find it, it stops before anything is shared
+- Batches made with v3.0.0 keep the shape Instagram suggests until you choose one
+- Posting works with Instagram in English, and Instagram may restrict accounts that use automation
+
 ## v3.0.0 - Reroll: Instant Rerolls, Any Folder & One-Click Launch
 
 *Released 2026-12-26*
