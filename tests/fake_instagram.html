@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<title>Local stand-in for Instagram's create flow</title>
+<body>
+<svg aria-label="New post" width="40" height="40" id="create" style="background:#ccc"></svg>
+<div id="menu" hidden><span id="post">Post</span></div>
+<div id="dialog" role="dialog" hidden></div>
+<script>
+const options = new URLSearchParams(location.search);
+const dialog = document.getElementById('dialog');
+const show = html => { dialog.hidden = false; dialog.innerHTML = html; };
+const button = (label, action) => {
+    const element = document.createElement('div');
+    element.setAttribute('role', 'button');
+    element.tabIndex = 0;
+    element.textContent = label;
+    element.onclick = action;
+    dialog.append(element);
+};
+const later = action => setTimeout(action, 200);
+if (options.has('loggedout')) document.getElementById('create').remove();
+
+function openForm() {
+    show('<input type="file" multiple style="display:none">');
+    dialog.querySelector('input').onchange = event => {
+        window.files = [...event.target.files].map(file => file.name);
+        later(() => { show('<h1>Crop</h1>'); button('Next', () => later(edit)); });
+    };
+}
+function edit() {
+    show('<h1>Edit</h1>');
+    if (!options.has('stuck')) button('Next', () => later(compose));
+}
+function compose() {
+    show('<div aria-label="Write a caption..." contenteditable="true" style="min-height:40px;white-space:pre-wrap"></div>');
+    button('Share', async () => {
+        const caption = dialog.querySelector('[contenteditable]').innerText;
+        await fetch('/shared', { method: 'POST', body: JSON.stringify({ files: window.files, caption }) });
+        show('<h1>Sharing</h1>');
+        if (options.has('error')) later(() => show('<span>Something went wrong</span>'));
+        else if (!options.has('silent')) later(() => show('<span>Your post has been shared.</span>'));
+    });
+}
+document.getElementById('create')?.addEventListener('click', () => {
+    if (options.has('nomenu')) openForm(); else document.getElementById('menu').hidden = false;
+});
+document.getElementById('post').onclick = openForm;
+</script>
+</body>
+</html>

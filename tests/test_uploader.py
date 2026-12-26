@@ -1,0 +1,115 @@
+"""Runs the real uploader in headless Chrome against a local page, never against Instagram."""
+
+import http.server
+import json
+import threading
+from pathlib import Path
+
+import pytest
+
+from src import uploader
+from src.uploader import FAILED, POSTED, UNCONFIRMED, upload_carousel
+
+PAGE = (Path(__file__).parent / "fake_instagram.html").read_bytes()
+
+
+class QuickTimeouts:
+    login_notice = 1
+    login = 1
+    element = 3
+    fallback = 1
+    processing = 6
+    sharing = 3
+
+
+@pytest.fixture(scope="module")
+def site():
+    shared = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(PAGE)
+
+        def do_POST(self):
+            shared.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}/", shared
+    server.shutdown()
+
+
+@pytest.fixture
+def run(site, tmp_path):
+    url, shared = site
+    shared.clear()
+
+    def start(options="", files=2, caption="Jan. 1, 2024"):
+        paths = []
+        for number in range(files):
+            path = tmp_path / f"{number:02d}_photo.jpg"
+            path.write_bytes(b"photo")
+            paths.append(str(path))
+        submitted = []
+        status, message = upload_carousel(
+            paths,
+            caption,
+            tmp_path / "profile",
+            on_submit=lambda: submitted.append(True),
+            url=url + options,
+            headless=True,
+            timeouts=QuickTimeouts,
+        )
+        return status, message, shared, bool(submitted)
+
+    return start
+
+
+def test_posts_twenty_files_in_order_with_emoji_caption(run):
+    caption = "Día 1 🎉\nsecond line #dump"
+    status, _, shared, submitted = run(files=20, caption=caption)
+    assert status == POSTED and submitted
+    assert shared[0]["files"] == [f"{number:02d}_photo.jpg" for number in range(20)]
+    assert shared[0]["caption"].split() == caption.split()
+
+
+def test_works_when_create_opens_the_form_directly(run):
+    assert run("?nomenu")[0] == POSTED
+
+
+def test_instagram_error_is_a_failure(run):
+    assert run("?error")[0] == FAILED
+
+
+def test_no_confirmation_is_never_reported_as_posted(run):
+    status, message, _, _ = run("?silent")
+    assert status == UNCONFIRMED and "Check your profile" in message
+
+
+@pytest.mark.parametrize("problem", ["?stuck", "?loggedout"])
+def test_problems_before_share_fail_without_posting(run, problem):
+    status, _, shared, submitted = run(problem)
+    assert (status, shared, submitted) == (FAILED, [], False)
+
+
+@pytest.mark.parametrize(
+    "paths, caption, message",
+    [
+        ([], "", "1 to 20"),
+        (["a.jpg"] * 21, "", "has 21"),
+        (["a.mkv"], "", "file type"),
+        (["a.jpg"], "x" * 2201, "too long"),
+    ],
+)
+def test_invalid_batches_never_open_chrome(tmp_path, monkeypatch, paths, caption, message):
+    monkeypatch.setattr(uploader, "_open_chrome", lambda *args: pytest.fail("Chrome was opened"))
+    status, text = upload_carousel(paths, caption, tmp_path)
+    assert status == FAILED and message in text
