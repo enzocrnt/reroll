@@ -1,415 +1,499 @@
-let currentPool = [];       
-let standbyBatches = [];
-let dragSrcElement = null;  
+const $ = id => document.getElementById(id);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+    'September', 'October', 'November', 'December'];
+const CAPTION_SAVE_DELAY = 400;
 
-const MONTH_DAYS_MAP = {
-    "January": 31, "February": 28, "March": 31, "April": 30, "May": 31, "June": 30,
-    "July": 31, "August": 31, "September": 30, "October": 31, "November": 30, "December": 31
+let state = {};
+let calendar = {};          // { '2024-01-31': number of files }
+let day = '';
+let deck = [];              // [{ id, name, kind, locked }]
+let batches = [];
+let upload = { running: false, key: '', message: '', result: '' };
+let latestPick = 0;
+let scanTimer = null;
+let dragFrom = null;
+const captionTimers = new Map();
+
+// Talking to Python
+
+async function call(name, ...args) {
+    const response = await eel[name](...args)();
+    if (!response.ok) throw new Error(response.error);
+    return response.data;
+}
+
+function toast(message) {
+    const element = $('toast');
+    element.textContent = message;
+    element.classList.add('visible');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => element.classList.remove('visible'), 5000);
+}
+
+/** Wrap an event handler so failures are always shown to the user. */
+const handle = action => async (...args) => {
+    try {
+        await action(...args);
+    } catch (error) {
+        toast(error.message || 'The app stopped responding. Restart it and try again.');
+    }
 };
 
-const MONTH_ABBREVIATIONS = {
-    "January": "Jan.", "February": "Feb.", "March": "Mar.", "April": "Apr.",
-    "May": "May", "June": "Jun.", "July": "Jul.", "August": "Aug.",
-    "September": "Sept.", "October": "Oct.", "November": "Nov.", "December": "Dec."
-};
+function confirmAction(title, text, button) {
+    const dialog = $('confirmDialog');
+    $('confirmTitle').textContent = title;
+    $('confirmText').textContent = text;
+    $('confirmButton').textContent = button;
+    dialog.returnValue = '';
+    dialog.showModal();
+    return new Promise(resolve =>
+        dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true }));
+}
 
-// Global Interactive DOM Event Listeners
-document.getElementById('btnReroll').addEventListener('click', triggerPoolReroll);
-document.getElementById('btnSave').addEventListener('click', saveToStandbyQueue);
-document.getElementById('btnSaveConfig').addEventListener('click', commitPathsToConfiguration);
-document.getElementById('btnBrowseSource').addEventListener('click', () => selectDirectory('source'));
-document.getElementById('btnBrowseVault').addEventListener('click', () => selectDirectory('vault'));
+const files = count => `${count.toLocaleString()} ${count === 1 ? 'file' : 'files'}`;
 
-// FIXED: Removed resetMediaTypeFilter() from select modifications
-document.getElementById('yearSelect').addEventListener('change', () => { updateAdaptiveDayLimits(); triggerPoolReroll(false); });
-document.getElementById('monthSelect').addEventListener('change', () => { updateAdaptiveDayLimits(); triggerPoolReroll(false); });
-document.getElementById('daySelect').addEventListener('change', () => { triggerPoolReroll(false); });
+function longDate(value) {
+    const [year, month, date] = value.split('-').map(Number);
+    return `${MONTHS[month - 1]} ${date}, ${year}`;
+}
 
-document.getElementById('btnNextDate').addEventListener('click', () => shiftDateStep(1));
-document.getElementById('btnPrevDate').addEventListener('click', () => shiftDateStep(-1));
+// Folders
 
-// Client Side Dropdown Render Engine Filter Logic
-function filterMediaGrid(filterValue) {
-    const mediaItems = document.querySelectorAll('#galleryContainer .thumb-block');
-    mediaItems.forEach(item => {
-        const itemType = item.getAttribute('data-type');
-        if (filterValue === 'all' || itemType === filterValue) {
-            item.classList.remove('d-none');
-        } else {
-            item.classList.add('d-none');
+function openFolders() {
+    const firstRun = !state.configured;
+    $('foldersTitle').textContent = firstRun ? 'Welcome to Photo Dump Studio' : 'Settings';
+    $('foldersIntro').textContent = firstRun ? 'Choose two folders to get started. You can change them later.' : '';
+    $('foldersSave').textContent = firstRun ? 'Get started' : 'Save folders';
+    $('foldersCancel').hidden = firstRun;
+    $('foldersError').textContent = '';
+    $('sourceInput').value = state.source;
+    $('destinationInput').value = state.destination;
+    $('version').textContent = `Version ${state.version}`;
+    $('foldersDialog').showModal();
+}
+
+async function browse(event) {
+    const input = $(event.currentTarget.dataset.browse);
+    const { path, unavailable } = await call('choose_folder', input.value);
+    if (path) input.value = path;
+    if (unavailable) $('foldersError').textContent = "The folder window isn't available here. Paste the full path instead.";
+}
+
+async function saveFolders(event) {
+    event.preventDefault();
+    $('foldersSave').disabled = true;
+    $('foldersError').textContent = '';
+    try {
+        await call('save_folders', $('sourceInput').value, $('destinationInput').value);
+        $('foldersDialog').close();
+        day = '';
+        deck = [];
+        await load();
+    } catch (error) {
+        $('foldersError').textContent = error.message;
+    } finally {
+        $('foldersSave').disabled = false;
+    }
+}
+
+function renderState() {
+    const missing = [];
+    if (state.configured && !state.sourceConnected) missing.push('source');
+    if (state.configured && !state.destinationConnected) missing.push('destination');
+    $('folderWarning').hidden = missing.length === 0;
+    $('folderWarningText').textContent =
+        `Your ${missing.join(' and ')} ${missing.length > 1 ? "folders aren't" : "folder isn't"} available. Reconnect the drive, or choose another folder in Settings.`;
+    $('demoTag').hidden = !state.demo;
+    $('settingsButton').hidden = state.demo;
+    $('rescanButton').disabled = !state.configured || !state.sourceConnected;
+}
+
+async function reconnect() {
+    state = await call('get_state');
+    renderState();
+    if (state.sourceConnected) await rescan();
+    if (state.destinationConnected) await loadBatches();
+}
+
+// Scanning
+
+async function rescan() {
+    await call('start_scan');
+    watchScan();
+}
+
+function watchScan() {
+    clearTimeout(scanTimer);
+    let checks = 0;
+    const check = async () => {
+        const scan = await call('get_scan_status');
+        if (scan.running) {
+            $('scanStatus').textContent = `Scanning… ${files(scan.checked)} checked`;
+            if (!Object.keys(calendar).length && checks++ % 3 === 2) await loadCalendar();
+            scanTimer = setTimeout(handle(check), 500);
+            return;
         }
-    });
+        await loadCalendar();
+        const total = Object.values(calendar).reduce((sum, count) => sum + count, 0);
+        $('scanStatus').textContent = !state.sourceConnected ? '' : scan.error || `${files(total)} ready`
+            + (state.heicSupported ? '' : ' · HEIC photos are skipped until pillow-heif is installed');
+        renderDeck();
+    };
+    handle(check)();
 }
 
-// Adaptive Calendar Bounds Engine
-function updateAdaptiveDayLimits() {
-    const year = parseInt(document.getElementById('yearSelect').value);
-    const month = document.getElementById('monthSelect').value;
-    const daySelect = document.getElementById('daySelect');
-    
-    let maxDays = MONTH_DAYS_MAP[month] || 31;
-    
-    if (month === "February") {
-        const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
-        maxDays = isLeap ? 29 : 28;
+async function loadCalendar() {
+    calendar = await call('get_calendar');
+    const days = Object.keys(calendar);
+    if (!days.length) {
+        renderDate();
+        renderDeck();
+        return;
     }
-    
-    const currentVal = parseInt(daySelect.value) || 1;
-    daySelect.innerHTML = '';
-    
-    for (let i = 1; i <= maxDays; i++) {
-        let opt = document.createElement('option');
-        opt.value = i; opt.innerText = i;
-        daySelect.appendChild(opt);
+    if (!day) {
+        const remembered = localStorage.getItem('day');
+        day = calendar[remembered] ? remembered : days[days.length - 1];
     }
-    
-    daySelect.value = Math.min(currentVal, maxDays);
+    renderDate();
+    if (!deck.length) await pick();
 }
 
-// FIXED: Removed resetMediaTypeFilter() step entirely from calendar navigation jumps
-function shiftDateStep(direction) {
-    const daySelect = document.getElementById('daySelect');
-    let day = parseInt(daySelect.value);
-    let monthIdx = document.getElementById('monthSelect').selectedIndex;
-    let yearSelect = document.getElementById('yearSelect');
-    let year = parseInt(yearSelect.value);
-    
-    const maxDaysInMonth = daySelect.options.length;
-    day += direction;
-    
-    if (day > maxDaysInMonth) {
-        day = 1;
-        monthIdx += 1;
-        if (monthIdx > 11) {
-            monthIdx = 0;
-            year += 1;
-        }
-    } else if (day < 1) {
-        monthIdx -= 1;
-        if (monthIdx < 0) {
-            monthIdx = 11;
-            year -= 1;
-        }
-        document.getElementById('monthSelect').selectedIndex = monthIdx;
-        updateAdaptiveDayLimits();
-        day = daySelect.options.length; 
-    }
-    
-    if (document.querySelector(`#yearSelect option[value="${year}"]`)) {
-        yearSelect.value = year;
-    }
-    
-    document.getElementById('monthSelect').selectedIndex = monthIdx;
-    updateAdaptiveDayLimits();
-    daySelect.value = day;
-    triggerPoolReroll(false); 
+// Date
+
+function fillSelect(select, options, value) {
+    select.replaceChildren(...options.map(([optionValue, label]) => new Option(label, optionValue)));
+    select.value = value;
 }
 
-async function selectDirectory(targetField) {
-    const defaultPath = targetField === 'source' 
-        ? document.getElementById('cfgSourcePath').value 
-        : document.getElementById('cfgVaultPath').value;
+const pad = value => String(value).padStart(2, '0');
 
-    const chosenPath = await eel.python_open_folder_picker(defaultPath)();
-    
-    if (chosenPath) {
-        if (targetField === 'source') {
-            document.getElementById('cfgSourcePath').value = chosenPath;
-        } else {
-            document.getElementById('cfgVaultPath').value = chosenPath;
-        }
+function renderDate() {
+    const days = Object.keys(calendar);
+    for (const id of ['yearSelect', 'monthSelect', 'daySelect']) $(id).disabled = !day;
+    $('previousDay').disabled = !days.some(value => value < day);
+    $('nextDay').disabled = !days.some(value => value > day);
+    $('dayTotal').textContent = day ? `${files(calendar[day] || 0)} on ${longDate(day)}` : '';
+    if (!day) return;
+
+    const [year, month] = day.split('-');
+    const years = [...new Set([...days.map(value => value.slice(0, 4)), year])].sort();
+    const daysInMonth = new Date(Number(year), Number(month), 0).getDate();
+    fillSelect($('yearSelect'), years.map(value => [value, value]), year);
+    fillSelect($('monthSelect'), MONTHS.map((name, index) => [pad(index + 1), name]), month);
+    fillSelect($('daySelect'), Array.from({ length: daysInMonth }, (_, index) => {
+        const count = calendar[`${year}-${month}-${pad(index + 1)}`];
+        return [pad(index + 1), count ? `${index + 1} (${count})` : `${index + 1}`];
+    }), day.slice(8));
+}
+
+async function goTo(newDay) {
+    if (!newDay) return;
+    day = newDay;
+    localStorage.setItem('day', day);
+    deck = [];
+    renderDate();
+    await pick();
+}
+
+function dateFromSelects() {
+    const [year, month] = [$('yearSelect').value, $('monthSelect').value];
+    const last = new Date(Number(year), Number(month), 0).getDate();
+    return goTo(`${year}-${month}-${pad(Math.min(Number($('daySelect').value), last))}`);
+}
+
+const nextDay = () => Object.keys(calendar).find(value => value > day);
+const previousDay = () => Object.keys(calendar).findLast(value => value < day);
+
+// Deck
+
+/** Fill the deck with random files. Locked files keep their place. */
+async function pick() {
+    if (!day) return;
+    const request = ++latestPick;
+    const kind = $('kindSelect').value;
+    const size = Number($('countSelect').value);
+    const kept = deck.map((item, position) => ({ item, position }))
+        .filter(({ item }) => item.locked && (kind === 'all' || item.kind === kind))
+        .slice(0, size);
+    const picked = await call('pick_media', day, kind, size - kept.length,
+        kept.map(({ item }) => item.id), $('includePosted').checked);
+    if (request !== latestPick) return;  // A newer date or reroll replaced this one.
+
+    const result = picked.map(item => ({ ...item, locked: false }));
+    for (const { item, position } of kept) result.splice(Math.min(position, result.length), 0, item);
+    deck = result;
+    renderDeck();
+}
+
+function deckMessage() {
+    if (!state.configured) return 'Choose your folders to begin.';
+    if (!state.sourceConnected) return 'Reconnect the source folder to choose photos.';
+    if (!Object.keys(calendar).length) {
+        return $('scanStatus').textContent.startsWith('Scanning')
+            ? 'Looking for your photos. The first scan can take a while on a large or external drive.'
+            : 'No photos or videos were found in the source folder.';
     }
-}
-
-async function loadPathsFromConfiguration() {
-    const config = await eel.python_get_paths_config()();
-    document.getElementById('cfgSourcePath').value = config.source_dir || "";
-    document.getElementById('cfgVaultPath').value = config.vault_dir || "";
-}
-
-async function commitPathsToConfiguration() {
-    const sourcePath = document.getElementById('cfgSourcePath').value;
-    const vaultPath = document.getElementById('cfgVaultPath').value;
-    
-    const success = await eel.python_save_paths_config(sourcePath, vaultPath)();
-    if (success) {
-        const saveBtn = document.getElementById('btnSaveConfig');
-        saveBtn.innerText = "Saved!";
-        saveBtn.className = "btn btn-success btn-sm w-100 h-100 fw-bold py-1";
-        setTimeout(() => {
-            saveBtn.innerText = "Save Paths";
-            saveBtn.className = "btn btn-outline-primary btn-sm w-100 fw-bold py-1";
-        }, 2000);
-        
-        await verifyActiveDriveStatus();
-        standbyBatches = [];
-        await loadSavedBatchesFromDisk();
+    if (calendar[day] && !$('includePosted').checked && $('kindSelect').value === 'all') {
+        return 'Everything from this day has been posted. Turn on “Include posted” to use it again.';
     }
+    return 'No matching files on this day.';
 }
 
-async function verifyActiveDriveStatus() {
-    const connected = await eel.python_verify_source_connection()();
-    const banner = document.getElementById('driveWarningBanner');
-    if (!connected) {
-        banner.classList.remove('d-none');
-        return false;
+function renderDeck(focusPosition = null) {
+    const grid = $('grid');
+    grid.replaceChildren(...deck.map(createTile));
+    $('gridMessage').hidden = deck.length > 0;
+    $('gridMessage').textContent = deck.length ? '' : deckMessage();
+    $('gridHint').hidden = !deck.length;
+    $('rerollButton').disabled = !deck.length;
+    $('saveButton').disabled = !deck.length;
+    $('saveButton').textContent = deck.length ? `Save ${files(deck.length)} to queue` : 'Save to queue';
+    if (focusPosition !== null) grid.children[focusPosition]?.firstChild.focus();
+}
+
+function badge(type, text) {
+    const element = document.createElement('span');
+    element.className = `badge ${type}`;
+    element.textContent = text;
+    return element;
+}
+
+function createTile(item, position) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'tile' + (item.locked ? ' locked' : '');
+    tile.draggable = true;
+    tile.title = item.name;
+    tile.setAttribute('aria-pressed', item.locked);
+    tile.setAttribute('aria-label', `${position + 1}. ${item.name}, ${item.kind}`);
+
+    const preview = document.createElement(item.kind === 'video' ? 'video' : 'img');
+    if (item.kind === 'video') {
+        Object.assign(preview, { muted: true, loop: true, preload: 'metadata', src: `/media/${item.id}` });
+        const play = () => preview.play().catch(() => {});
+        const stop = () => { preview.pause(); preview.currentTime = 0; };
+        tile.addEventListener('mouseenter', play);
+        tile.addEventListener('focus', play);
+        tile.addEventListener('mouseleave', stop);
+        tile.addEventListener('blur', stop);
     } else {
-        banner.classList.add('d-none');
-        return true;
+        Object.assign(preview, { alt: '', src: `/thumbnail/${item.id}` });
+    }
+    preview.addEventListener('error', () => {
+        const message = document.createElement('span');
+        message.className = 'unavailable';
+        message.textContent = `No preview: ${item.name}`;
+        preview.replaceWith(message);
+    });
+
+    tile.append(preview, badge('position', position + 1));
+    if (item.kind === 'video') tile.append(badge('kind', 'Video'));
+    if (item.locked) tile.append(badge('lock', 'Locked'));
+
+    tile.addEventListener('click', () => {
+        item.locked = !item.locked;
+        renderDeck(position);
+    });
+    tile.addEventListener('keydown', event => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (!step || !event.altKey) return;
+        event.preventDefault();
+        move(position, position + step);
+    });
+    tile.addEventListener('dragstart', event => {
+        dragFrom = position;
+        event.dataTransfer.effectAllowed = 'move';
+        tile.classList.add('dragging');
+    });
+    tile.addEventListener('dragend', () => { dragFrom = null; tile.classList.remove('dragging'); });
+    tile.addEventListener('dragover', event => {
+        if (dragFrom === null) return;
+        event.preventDefault();
+        tile.classList.add('drop-target');
+    });
+    tile.addEventListener('dragleave', () => tile.classList.remove('drop-target'));
+    tile.addEventListener('drop', event => {
+        event.preventDefault();
+        if (dragFrom !== null) move(dragFrom, position);
+    });
+
+    const cell = document.createElement('li');
+    cell.append(tile);
+    return cell;
+}
+
+function move(from, to) {
+    if (to < 0 || to >= deck.length) return;
+    deck.splice(to, 0, deck.splice(from, 1)[0]);
+    renderDeck(to);
+}
+
+async function saveBatch() {
+    const button = $('saveButton');
+    button.disabled = true;
+    button.textContent = 'Copying files…';
+    try {
+        const batch = await call('create_batch', day, deck.map(item => item.id));
+        batches.push(batch);
+        renderQueue();
+        toast(`${longDate(batch.day)} was added to the queue.`);
+        const next = nextDay();
+        if (next) await goTo(next);
+    } finally {
+        renderDeck();
     }
 }
 
-async function triggerPoolReroll(isRerollAction = true) {
-    const driveReady = await verifyActiveDriveStatus();
-    if (!driveReady) {
-        currentPool = [];
-        renderGalleryDeckGrid();
+// Queue
+
+async function loadBatches() {
+    batches = state.configured && state.destinationConnected ? await call('get_batches') : [];
+    renderQueue();
+}
+
+function renderQueue() {
+    $('queue').replaceChildren(...batches.map(createBatch));
+    $('queueMessage').hidden = batches.length > 0;
+    $('queueTotal').textContent = batches.length ? `${batches.length} waiting` : '';
+}
+
+function createBatch(batch) {
+    const card = $('batchTemplate').content.firstElementChild.cloneNode(true);
+    const active = upload.running && upload.key === batch.key;
+    card.dataset.key = batch.key;
+    card.querySelector('h3').textContent = longDate(batch.day);
+    card.querySelector('.batch-info').textContent = files(batch.count);
+    card.title = batch.key;
+
+    const caption = card.querySelector('textarea');
+    caption.value = batch.caption;
+    caption.disabled = active;
+    caption.addEventListener('input', () => {
+        batch.caption = caption.value;
+        clearTimeout(captionTimers.get(batch.key));
+        captionTimers.set(batch.key, setTimeout(handle(() => saveCaption(batch)), CAPTION_SAVE_DELAY));
+    });
+    caption.addEventListener('blur', handle(() => saveCaption(batch)));
+
+    const buttons = Object.fromEntries(
+        [...card.querySelectorAll('[data-action]')].map(button => [button.dataset.action, button]));
+    buttons.upload.disabled = upload.running || state.demo;
+    buttons.upload.title = state.demo ? 'Posting is off in demo mode' : '';
+    buttons.posted.hidden = batch.status !== 'unconfirmed';
+    buttons.posted.disabled = buttons.remove.disabled = active;
+    buttons.upload.addEventListener('click', handle(() => postBatch(batch)));
+    buttons.posted.addEventListener('click', handle(() => markPosted(batch)));
+    buttons.open.addEventListener('click', handle(() => call('open_batch_folder', batch.key)));
+    buttons.remove.addEventListener('click', handle(() => removeBatch(batch)));
+    renderNotice(card, batch);
+    return card;
+}
+
+function renderNotice(card, batch) {
+    const notice = card.querySelector('.notice');
+    const mine = upload.key === batch.key;
+    let [type, text] = ['', ''];
+    if (mine && upload.running) [type, text] = ['working', `${upload.message}…`];
+    else if (mine && upload.result === 'failed') [type, text] = ['failed', upload.message];
+    else if (batch.status === 'unconfirmed') {
+        text = 'This may already be on Instagram. Check your profile before posting it again.';
+    }
+    notice.className = `notice ${type}`;
+    notice.textContent = text;
+    notice.hidden = !text;
+}
+
+async function saveCaption(batch) {
+    if (!captionTimers.has(batch.key)) return;
+    clearTimeout(captionTimers.get(batch.key));
+    captionTimers.delete(batch.key);
+    await call('save_caption', batch.key, batch.caption);
+}
+
+async function postBatch(batch) {
+    const again = batch.status === 'unconfirmed';
+    const confirmed = await confirmAction(
+        again ? 'Post this batch again?' : 'Post to Instagram?',
+        again ? 'This batch may already be on your profile. Posting again could create a duplicate.'
+            : `${files(batch.count)} from ${longDate(batch.day)} will be shared on the account signed in to the app's Chrome window.`,
+        again ? 'Post again' : 'Post');
+    if (!confirmed) return;
+    await saveCaption(batch);
+    await call('start_upload', batch.key);
+    await watchUpload();
+}
+
+async function watchUpload() {
+    upload = await call('get_upload_status');
+    if (!upload.key) return;
+    renderQueue();
+    while (upload.running) {
+        await new Promise(resolve => setTimeout(resolve, 700));
+        upload = await call('get_upload_status');
+        const batch = batches.find(item => item.key === upload.key);
+        const card = [...$('queue').children].find(item => item.dataset.key === upload.key);
+        if (batch && card) renderNotice(card, batch);
+    }
+    if (upload.message) toast(upload.message);
+    await loadBatches();
+}
+
+async function markPosted(batch) {
+    if (!await confirmAction('Mark as posted?', 'Do this only if you can see the post on your profile. The batch will leave the queue.', 'Mark as posted')) return;
+    await call('mark_posted', batch.key);
+    await loadBatches();
+}
+
+async function removeBatch(batch) {
+    if (!await confirmAction('Remove this batch?', `The ${files(batch.count)} copied for ${longDate(batch.day)} will go to the Recycle Bin or Trash. Your original files are not affected.`, 'Remove')) return;
+    clearTimeout(captionTimers.get(batch.key));
+    captionTimers.delete(batch.key);
+    await call('remove_batch', batch.key);
+    await loadBatches();
+}
+
+// Start
+
+async function load() {
+    state = await call('get_state');
+    calendar = {};
+    fillSelect($('countSelect'), Array.from({ length: state.maxBatchSize }, (_, index) => [index + 1, index + 1]),
+        localStorage.getItem('count') || state.maxBatchSize);
+    renderState();
+    renderDate();
+    renderDeck();
+    if (!state.configured) {
+        openFolders();
         return;
     }
-
-    const year = document.getElementById('yearSelect').value;
-    const month = document.getElementById('monthSelect').value;
-    const day = document.getElementById('daySelect').value;
-    
-    let lockedFiles = [];
-    if (isRerollAction) {
-        lockedFiles = currentPool.filter(item => item.locked).map(item => item.name);
-    }
-    
-    const overlay = document.getElementById('deckLoadingOverlay');
-    overlay.classList.remove('d-none');
-
-    const backendPayload = await eel.python_reroll_day_pool(year, month, day, lockedFiles)();
-    
-    currentPool = backendPayload.map(fileObject => {
-        const wasLocked = lockedFiles.includes(fileObject.filename);
-        return { name: fileObject.filename, locked: wasLocked };
-    });
-    
-    renderGalleryDeckGrid();
-    overlay.classList.add('d-none');
+    await loadBatches();
+    watchScan();
+    await watchUpload();
 }
 
-function renderGalleryDeckGrid() {
-    const container = document.getElementById('galleryContainer');
-    container.innerHTML = '';
-    
-    if (currentPool.length === 0) {
-        container.innerHTML = `<p class="text-white-50 small font-italic p-3 m-0">No media assets found matching this date query.</p>`;
-        return;
-    }
+$('settingsButton').addEventListener('click', openFolders);
+$('foldersCancel').addEventListener('click', () => $('foldersDialog').close());
+$('foldersDialog').addEventListener('cancel', event => { if (!state.configured) event.preventDefault(); });
+$('foldersDialog').addEventListener('close', () => { if (!state.configured) openFoldersIfNeeded(); });
+$('foldersForm').addEventListener('submit', saveFolders);
+document.querySelectorAll('[data-browse]').forEach(button => button.addEventListener('click', handle(browse)));
+$('rescanButton').addEventListener('click', handle(rescan));
+$('reconnectButton').addEventListener('click', handle(reconnect));
+$('previousDay').addEventListener('click', handle(() => goTo(previousDay())));
+$('nextDay').addEventListener('click', handle(() => goTo(nextDay())));
+for (const id of ['yearSelect', 'monthSelect', 'daySelect']) $(id).addEventListener('change', handle(dateFromSelects));
+for (const id of ['kindSelect', 'includePosted']) $(id).addEventListener('change', handle(pick));
+$('countSelect').addEventListener('change', handle(() => {
+    localStorage.setItem('count', $('countSelect').value);
+    return pick();
+}));
+$('rerollButton').addEventListener('click', handle(pick));
+$('saveButton').addEventListener('click', handle(saveBatch));
 
-    // Capture whatever media filter selection is active right now
-    const activeFilter = document.getElementById('mediaTypeSelect').value;
-
-    currentPool.forEach((item, index) => {
-        const ext = item.name.split('.').pop().toLowerCase();
-        const isVideo = ['mp4', 'mov', 'avi', 'mkv', 'webm'].includes(ext);
-        const mediaType = isVideo ? 'video' : 'photo';
-
-        const wrapper = document.createElement('div');
-        wrapper.className = `thumb-block overflow-hidden ${item.locked ? 'locked' : ''}`;
-        wrapper.setAttribute('draggable', 'true');
-        wrapper.setAttribute('data-index', index);
-        wrapper.setAttribute('data-type', mediaType);
-        
-        // FIXED: Applies your persistent filter straight away as new grid items are injected
-        if (activeFilter !== 'all' && mediaType !== activeFilter) {
-            wrapper.classList.add('d-none');
-        }
-
-        wrapper.addEventListener('dragstart', handleDragStart);
-        wrapper.addEventListener('dragover', handleDragOver);
-        wrapper.addEventListener('drop', handleDrop);
-        wrapper.addEventListener('dragend', handleDragEnd);
-        
-        wrapper.addEventListener('click', (e) => {
-            if (e.target.tagName === 'IMG' || e.target.tagName === 'VIDEO' || e.target === wrapper) {
-                item.locked = !item.locked;
-                renderGalleryDeckGrid();
-            }
-        });
-        
-        if (isVideo) {
-            const video = document.createElement('video');
-            video.src = `staging/${item.name}`;
-            video.muted = true;
-            video.loop = true;
-            video.style.width = '100%'; video.style.height = '100%'; video.style.objectFit = 'cover';
-            
-            wrapper.addEventListener('mouseenter', () => video.play().catch(()=>{}));
-            wrapper.addEventListener('mouseleave', () => { video.pause(); video.currentTime = 0; });
-            
-            wrapper.appendChild(video);
-
-            if (!item.locked) {
-                const videoBadge = document.createElement('div');
-                videoBadge.className = 'video-badge';
-                videoBadge.innerHTML = `<i class="fa-solid fa-video"></i> Video`;
-                wrapper.appendChild(videoBadge);
-            }
-        } else {
-            const img = document.createElement('img');
-            img.src = `staging/${item.name}`;
-            img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'cover';
-            wrapper.appendChild(img);
-        }
-        
-        if (item.locked) {
-            const badge = document.createElement('div');
-            badge.className = 'lock-badge';
-            badge.innerText = 'LOCKED';
-            wrapper.appendChild(badge);
-        }
-        
-        container.appendChild(wrapper);
-    });
+/** Browsers can close a dialog on a repeated Escape; setup must stay open until it's done. */
+async function openFoldersIfNeeded() {
+    state = await call('get_state');
+    if (!state.configured) openFolders();
 }
 
-function handleDragStart(e) {
-    this.classList.add('dragging');
-    dragSrcElement = this;
-    e.dataTransfer.effectAllowed = 'move';
-}
-function handleDragOver(e) {
-    if (e.preventDefault) e.preventDefault();
-    return false;
-}
-function handleDrop(e) {
-    if (e.stopPropagation) e.stopPropagation();
-    
-    if (dragSrcElement !== this) {
-        const fromIdx = parseInt(dragSrcElement.getAttribute('data-index'));
-        const toIdx = parseInt(this.getAttribute('data-index'));
-        
-        const targetElement = currentPool.splice(fromIdx, 1)[0];
-        currentPool.splice(toIdx, 0, targetElement);
-        
-        renderGalleryDeckGrid();
-    }
-    return false;
-}
-function handleDragEnd() {
-    this.classList.remove('dragging');
-}
-
-function generateAutoCaption(year, month, day) {
-    return `${MONTH_ABBREVIATIONS[month] || month} ${day}, ${year}`;
-}
-
-async function saveToStandbyQueue() {
-    if (currentPool.length === 0) return;
-
-    const year = document.getElementById('yearSelect').value;
-    const month = document.getElementById('monthSelect').value;
-    const day = document.getElementById('daySelect').value;
-    
-    const orderedFilenames = currentPool.map(item => item.name);
-
-    const activeFolderName = await eel.python_save_to_standby(year, month, day, orderedFilenames)();
-    const defaultCaption = generateAutoCaption(year, month, day);
-
-    standbyBatches.push({
-        folderKey: activeFolderName,
-        dateDisplay: `${month} ${day}, ${year}`,
-        count: orderedFilenames.length,
-        caption: defaultCaption
-    });
-
-    renderStandbyQueue();
-    shiftDateStep(1); 
-}
-
-function renderStandbyQueue() {
-    const container = document.getElementById('queueContainer');
-    container.innerHTML = '';
-
-    if (standbyBatches.length === 0) {
-        container.innerHTML = `<p class="text-white-50 small font-italic p-3">No batches staged in standby. Curation Deck is ready.</p>`;
-        return;
-    }
-
-    standbyBatches.forEach(batch => {
-        const card = document.createElement('div');
-        card.className = 'queue-card p-3 mb-3 d-flex flex-wrap flex-sm-nowrap align-items-start justify-content-between gap-3';
-        card.innerHTML = `
-            <div class="flex-grow-1 min-w-0" style="flex-basis: 200px;">
-                <h6 class="mb-1 small fw-bold text-truncate" style="color: #0095F6; font-family: monospace;" title="${batch.folderKey}">${batch.folderKey}</h6>
-                <div class="text-white-50 small mb-1">Source: ${batch.dateDisplay}</div>
-                <div class="small text-white-50 mb-3">${batch.count} files logged</div>
-                
-                <div class="d-flex flex-wrap gap-2 align-items-center w-100">
-                    <button class="btn btn-primary btn-sm fw-bold ig-btn-primary flex-grow-1 py-1" style="min-width: 70px; height: 31px;" onclick="deployBatch('${batch.folderKey}')">Upload</button>
-                    <button class="btn btn-outline-secondary btn-sm py-1 px-2 d-flex align-items-center justify-content-center" style="height: 31px; min-width: 36px;" onclick="openBatchInExplorer('${batch.folderKey}')">📂</button>
-                    <button class="btn btn-outline-danger btn-sm fw-bold py-1 flex-grow-1" style="min-width: 75px; height: 31px;" onclick="removeBatchFromPipeline('${batch.folderKey}')">Remove</button>
-                </div>
-            </div>
-            
-            <div class="flex-grow-1 w-100" style="flex-basis: 220px;">
-                <label class="text-white-50 small mb-1">Manual Caption Input:</label>
-                <textarea class="form-control caption-area w-100" rows="3" style="resize: none;" onkeyup="syncCaptionText('${batch.folderKey}', this.value)">${batch.caption}</textarea>
-            </div>
-        `;
-        container.appendChild(card);
-    });
-}
-
-async function syncCaptionText(folderKey, value) {
-    const batch = standbyBatches.find(b => b.folderKey === folderKey);
-    if (batch) {
-        batch.caption = value;
-        await eel.python_sync_caption_file(folderKey, value)();
-    }
-}
-
-async function openBatchInExplorer(folderKey) {
-    await eel.python_open_batch_in_explorer(folderKey)();
-}
-
-async function removeBatchFromPipeline(folderKey) {
-    const confirmed = await eel.python_delete_batch_folder(folderKey)();
-    if (confirmed) {
-        const batchIndex = standbyBatches.findIndex(b => b.folderKey === folderKey);
-        if (batchIndex !== -1) {
-            standbyBatches.splice(batchIndex, 1);
-            renderStandbyQueue();
-        }
-    }
-}
-
-async function deployBatch(folderKey) {
-    const batchIndex = standbyBatches.findIndex(b => b.folderKey === folderKey);
-    if (batchIndex === -1) return;
-    
-    const batch = standbyBatches[batchIndex];
-    let success = await eel.python_upload_batch(batch.folderKey, batch.caption)();
-    if (success) {
-        standbyBatches.splice(batchIndex, 1);
-        renderStandbyQueue();
-    }
-}
-
-async function loadSavedBatchesFromDisk() {
-    const discovered = await eel.python_load_existing_staged_batches()();
-    standbyBatches = []; 
-    discovered.forEach(batch => {
-        standbyBatches.push({
-            folderKey: batch.folderKey,
-            dateDisplay: batch.dateDisplay,
-            count: batch.count,
-            caption: batch.caption
-        });
-    });
-    renderStandbyQueue();
-}
-
-async function init() {
-    updateAdaptiveDayLimits();
-    await loadPathsFromConfiguration();
-    const activeDrive = await verifyActiveDriveStatus();
-    if (activeDrive) {
-        await triggerPoolReroll(false);
-    }
-    await loadSavedBatchesFromDisk();
-}
-init();
+handle(load)();

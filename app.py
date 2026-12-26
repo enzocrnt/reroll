@@ -1,344 +1,211 @@
-import eel
+"""Starts Photo Dump Studio: connects the web interface to the app's logic."""
+
+import argparse
+import functools
 import os
-import json
-import shutil
-import glob
-import random
-import datetime
-import hashlib
-import concurrent.futures
-import tkinter as tk
-from tkinter import filedialog
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlsplit
 
-from src.uploader import upload_photo_carousel as execute_browser_upload
+import bottle
+import eel
+import gevent
+from eel import chrome
 
-CONFIG_FILE = os.path.join(os.path.dirname(__file__), 'config.json')
-STAGING_DIR = os.path.join(os.path.dirname(__file__), 'web', 'staging')
+from src import __version__
+from src.demo import create_demo_folders
+from src.studio import USER_ERRORS, Studio
 
-MONTH_NUM_MAP = {
-    "January": "01", "February": "02", "March": "03", "April": "04",
-    "May": "05", "June": "06", "July": "07", "August": "08",
-    "September": "09", "October": "10", "November": "11", "December": "12"
-}
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 
-REV_MONTH_MAP = {v: k for k, v in MONTH_NUM_MAP.items()}
+studio = None
 
-executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
 
-def load_config():
-    defaults = {
-        "source_dir": r"D:\2024_Backup",
-        "vault_dir": r"D:\IG_Dump_Staging"
-    }
-    
-    if os.path.exists(CONFIG_FILE):
+def in_background(function, *args):
+    """Run slow work on another thread so the interface stays responsive."""
+
+
+    def run():
+        # Errors are returned, not raised: gevent prints a traceback for anything raised here.
         try:
-            with open(CONFIG_FILE, 'r') as f:
-                saved = json.load(f)
-                return {**defaults, **saved}
-        except Exception:
-            pass
-            
-    return defaults
+            return function(*args), None
+        except Exception as error:
+            return None, error
 
-eel.init('web')
+    result, error = gevent.get_hub().threadpool.apply(run)
+    if error:
+        raise error
+    return result
 
-@eel.expose
-def python_verify_source_connection():
-    config = load_config()
-    source_dir = config.get("source_dir", "")
-    return os.path.exists(source_dir) and os.path.isdir(source_dir)
 
-@eel.expose
-def python_open_folder_picker(default_path):
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes('-topmost', True)
-    
-    initial_dir = default_path if os.path.exists(default_path) else None
-    chosen_directory = filedialog.askdirectory(initialdir=initial_dir, title="Select Workflow Directory")
-    
-    root.destroy()
-    return os.path.normpath(chosen_directory) if chosen_directory else ""
+def expose(function):
+    """Make a function callable from JavaScript as {ok, data} or {ok, error}."""
 
-@eel.expose
-def python_get_paths_config():
-    return load_config()
+    @functools.wraps(function)
+    def call(*args):
+        try:
+            return {"ok": True, "data": function(*args)}
+        except USER_ERRORS as error:
+            return {"ok": False, "error": str(error)}
+        except Exception as error:
+            print(f"[{function.__name__}] {type(error).__name__}: {error}")
+            return {"ok": False, "error": "Something went wrong. Details are in the terminal window."}
 
-@eel.expose
-def python_save_paths_config(source_dir, vault_dir):
+    eel.expose(call)
+    return call
+
+
+@expose
+def get_state():
+    return {**in_background(studio.state), "version": __version__}
+
+
+@expose
+def choose_folder(current):
     try:
-        config_data = {
-            "source_dir": source_dir.strip(),
-            "vault_dir": vault_dir.strip()
-        }
-        with open(CONFIG_FILE, 'w') as f:
-            json.dump(config_data, f, indent=4)
-        
-        os.makedirs(config_data["vault_dir"], exist_ok=True)
-        return True
-    except Exception as e:
-        print(f"[Config Error] Failed to update paths: {str(e)}")
-        return False
+        import tkinter
+        from tkinter import filedialog
 
-@eel.expose
-def python_open_batch_in_explorer(folder_name):
-    config = load_config()
-    vault_base = config.get("vault_dir")
-    batch_vault_path = os.path.join(vault_base, folder_name)
-    if os.path.exists(batch_vault_path):
-        os.startfile(batch_vault_path)
+        window = tkinter.Tk()
+    except Exception:  # Not every Python install includes tkinter.
+        return {"path": "", "unavailable": True}
+    window.withdraw()
+    window.attributes("-topmost", True)
+    try:
+        start = current if current and os.path.isdir(current) else os.path.expanduser("~")
+        chosen = filedialog.askdirectory(initialdir=start, title="Choose a folder", parent=window)
+    finally:
+        window.destroy()
+    return {"path": os.path.normpath(chosen) if chosen else "", "unavailable": False}
 
-@eel.expose
-def python_sync_caption_file(folder_name, caption_text):
-    config = load_config()
-    vault_base = config.get("vault_dir")
-    batch_vault_path = os.path.join(vault_base, folder_name)
-    if os.path.exists(batch_vault_path):
-        try:
-            with open(os.path.join(batch_vault_path, "caption.txt"), "w", encoding="utf-8") as f:
-                f.write(caption_text)
-            return True
-        except Exception:
-            return False
-    return False
 
-def background_recursive_file_search(archive_base, target_year_str, target_month_str, target_day_str):
-    # EXTENDED: Video files appended to extension criteria loop mapping
-    valid_extensions = ('.jpg', '.jpeg', '.png', '.mp4', '.mov', '.avi', '.mkv', '.webm')
-    matched_file_paths = []
+@expose
+def save_folders(source, destination):
+    return in_background(studio.save_folders, source, destination)
 
-    for root_dir, _, files in os.walk(archive_base):
-        if any(ignored in root_dir for ignored in ["staging", "STAGED_", "POSTED_"]):
-            continue
-            
-        for file in files:
-            if file.lower().endswith(valid_extensions):
-                full_path = os.path.join(root_dir, file)
-                try:
-                    mtime = os.path.getmtime(full_path)
-                    file_date = datetime.datetime.fromtimestamp(mtime)
-                    
-                    if (str(file_date.year) == target_year_str and 
-                        f"{file_date.month:02d}" == target_month_str and 
-                        f"{file_date.day:02d}" == target_day_str):
-                        matched_file_paths.append(full_path)
-                except Exception:
-                    continue
-    return matched_file_paths
 
-@eel.expose
-def python_reroll_day_pool(year, month, day, locked_filenames):
-    config = load_config()
-    archive_base = config.get("source_dir")
-    
-    if not os.path.exists(archive_base):
-        return []
-        
-    target_year_str = str(year)
-    target_month_str = MONTH_NUM_MAP.get(month)
-    target_day_str = f"{int(day):02d}"
-    
-    future = executor.submit(
-        background_recursive_file_search, 
-        archive_base, target_year_str, target_month_str, target_day_str
-    )
-    while not future.done():
-        eel.sleep(0.05)
-        
-    matched_file_paths = future.result()
+@expose
+def start_scan():
+    studio.start_scan()
 
-    if not matched_file_paths:
-        return []
 
-    all_available_files = []
-    for p in matched_file_paths:
-        base = os.path.basename(p)
-        dir_hash = hashlib.md5(os.path.dirname(p).encode('utf-8')).hexdigest()[:8]
-        unique_name = f"_{dir_hash}_{base}"
-        
-        all_available_files.append({
-            "basename": unique_name, 
-            "original_name": base, 
-            "full_path": p
-        })
+@expose
+def get_scan_status():
+    return studio.scan_status()
 
-    candidate_pool = [f for f in all_available_files if f["basename"] not in locked_filenames]
-    random.shuffle(candidate_pool)
-    
-    slots_needed = max(0, 10 - len(locked_filenames))
-    newly_selected = candidate_pool[:slots_needed]
-    
-    final_selection = []
-    for fname in locked_filenames:
-        orig_item = next((item for item in all_available_files if item["basename"] == fname), None)
-        if orig_item:
-            final_selection.append(orig_item)
 
-    final_selection.extend(newly_selected)
-    final_basenames = [item["basename"] for item in final_selection]
-    
-    if os.path.exists(STAGING_DIR):
-        for f in os.listdir(STAGING_DIR):
-            if f not in final_basenames and f != ".gitkeep":
-                try:
-                    os.remove(os.path.join(STAGING_DIR, f))
-                except Exception:
-                    pass
+@expose
+def get_calendar():
+    return in_background(studio.calendar)
+
+
+@expose
+def pick_media(day, kind, count, exclude_ids, include_posted):
+    return in_background(studio.pick, day, kind, count, exclude_ids, include_posted)
+
+
+@expose
+def get_batches():
+    return in_background(studio.batches)
+
+
+@expose
+def create_batch(day, media_ids):
+    return in_background(studio.create_batch, day, media_ids)
+
+
+@expose
+def save_caption(key, caption):
+    studio.save_caption(key, caption)
+
+
+@expose
+def remove_batch(key):
+    in_background(studio.remove_batch, key)
+
+
+@expose
+def mark_posted(key):
+    in_background(studio.mark_posted, key)
+
+
+@expose
+def open_batch_folder(key):
+    path = studio.batch_folder(key)
+    if sys.platform == "win32":
+        os.startfile(path)
     else:
-        os.makedirs(STAGING_DIR, exist_ok=True)
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path])
 
-    staged_payload_response = []
-    for item in final_selection:
-        fname = item["basename"]
-        source_img_path = item["full_path"]
-        dest_img_path = os.path.join(STAGING_DIR, fname)
-        
-        if os.path.exists(source_img_path) and not os.path.exists(dest_img_path):
-            try:
-                shutil.copy2(source_img_path, dest_img_path)
-            except Exception as e:
-                print(f"[Error] Failed to stage file {fname}: {str(e)}")
-                continue
-                
-        staged_payload_response.append({"filename": fname})
-        
-    return staged_payload_response
 
-@eel.expose
-def python_save_to_standby(year, month, day, ordered_filenames):
-    config = load_config()
-    vault_base = config.get("vault_dir")
-    
-    month_digits = MONTH_NUM_MAP.get(month)
-    day_digits = f"{int(day):02d}"
-    target_year = str(year)
-    
-    date_str = f"{month_digits}-{day_digits}-{target_year}"
-    folder_name = f"STAGED_{date_str}"
-    batch_vault_path = os.path.join(vault_base, folder_name)
-    
-    counter = 1
-    while os.path.exists(batch_vault_path):
-        folder_name = f"STAGED_{date_str}_{counter}"
-        batch_vault_path = os.path.join(vault_base, folder_name)
-        counter += 1
-        
-    os.makedirs(batch_vault_path, exist_ok=True)
-    
-    default_caption = f"{month[:3]}. {int(day)}, {year}"
-    with open(os.path.join(batch_vault_path, "caption.txt"), "w", encoding="utf-8") as f:
-        f.write(default_caption)
-    
-    for index, fname in enumerate(ordered_filenames):
-        source_file = os.path.join(STAGING_DIR, fname)
-        
-        clean_filename = fname
-        if fname.startswith("_") and len(fname.split("_")) >= 3:
-            clean_filename = "_".join(fname.split("_")[2:])
-            
-        indexed_filename = f"{index:02d}_{clean_filename}"
-        destination_file = os.path.join(batch_vault_path, indexed_filename)
-        
-        if os.path.exists(source_file):
-            shutil.copy2(source_file, destination_file)
-            
-    return folder_name
+@expose
+def start_upload(key):
+    studio.start_upload(key)
 
-@eel.expose
-def python_delete_batch_folder(folder_name):
-    config = load_config()
-    vault_base = config.get("vault_dir")
-    
-    batch_vault_path = os.path.join(vault_base, folder_name)
-    if os.path.exists(batch_vault_path) and folder_name.startswith("STAGED_"):
-        try:
-            shutil.rmtree(batch_vault_path)
-            return True
-        except Exception as e:
-            print(f"[Vault Error] Failed to delete batch folder {folder_name}: {str(e)}")
-            return False
-    return False
 
-@eel.expose
-def python_load_existing_staged_batches():
-    config = load_config()
-    vault_base = config.get("vault_dir")
-    
-    if not os.path.exists(vault_base):
-        return []
-        
-    recovered_batches = []
-    for folder_path in glob.glob(os.path.join(vault_base, "STAGED_*")):
-        if os.path.isdir(folder_path):
-            folder_name = os.path.basename(folder_path)
-            
-            # EXTENDED: Scans for extensions inside saved batches folder maps
-            all_files = os.listdir(folder_path)
-            file_count = sum(1 for f in all_files if f.lower().endswith(('.jpg', '.jpeg', '.png', '.mp4', '.mov', '.avi', '.mkv', '.webm')))
-            
-            try:
-                date_part = folder_name.split("STAGED_")[1].split("_")[0]
-                month_digits, day_digits, year_digits = date_part.split("-")
-                date_display = f"{REV_MONTH_MAP.get(month_digits, 'January')} {str(int(day_digits))}, {year_digits}"
-            except Exception:
-                date_display = "Unknown Date"
-            
-            saved_caption = date_display
-            caption_file_path = os.path.join(folder_path, "caption.txt")
-            if os.path.exists(caption_file_path):
-                try:
-                    with open(caption_file_path, "r", encoding="utf-8") as f:
-                        saved_caption = f.read().strip()
-                except Exception:
-                    pass
-                
-            recovered_batches.append({
-                "folderKey": folder_name, 
-                "dateDisplay": date_display, 
-                "count": file_count,
-                "caption": saved_caption
-            })
-    return sorted(recovered_batches, key=lambda x: x['folderKey'])
+@expose
+def get_upload_status():
+    return studio.upload_status()
 
-@eel.expose
-def python_upload_batch(folder_name, caption):
-    config = load_config()
-    vault_base = config.get("vault_dir")
-    
-    batch_vault_path = os.path.join(vault_base, folder_name)
-    all_files = sorted(os.listdir(batch_vault_path))
-    absolute_media_paths = [
-        os.path.join(batch_vault_path, f) for f in all_files 
-        if f.lower().endswith(('.jpg', '.jpeg', '.png', '.mp4', '.mov', '.avi', '.mkv', '.webm'))
-    ]
-    
-    if not absolute_media_paths:
-        return False
 
-    print(f"\n--- EXECUTION DEPLOYMENT TRIGGERED FOR {folder_name} ---")
+@bottle.hook("before_request")
+def allow_only_this_app():
+    """Refuse other websites that try to reach the app through the user's browser."""
+    host = urlsplit(f"//{bottle.request.get_header('Host', '')}")
+    origin = bottle.request.get_header("Origin")
+    if host.hostname not in LOCAL_HOSTS or (origin and urlsplit(origin).netloc != host.netloc):
+        raise bottle.HTTPResponse("Forbidden", 403)
+
+
+@bottle.route("/thumbnail/<media_id:int>")
+def serve_thumbnail(media_id):
     try:
-        # Note: Ensure your underlying execute_browser_upload method supports video inputs via Selenium handles
-        upload_success = execute_browser_upload(absolute_media_paths, caption)
-        if upload_success:
-            new_folder_name = folder_name.replace("STAGED_", "POSTED_")
-            posted_vault_path = os.path.join(vault_base, new_folder_name)
-            if os.path.exists(posted_vault_path):
-                shutil.rmtree(posted_vault_path)
-            os.rename(batch_vault_path, posted_vault_path)
-            return True
-        return False
-    except Exception as e:
-        print(f"[Error] System runtime crash encountered: {str(e)}")
-        return False
+        path = in_background(studio.thumbnail, media_id)
+    except Exception:  # The photo is damaged or was moved after the last scan.
+        path = None
+    if not path:
+        raise bottle.HTTPError(404)
+    return bottle.static_file(os.path.basename(path), root=os.path.dirname(path))
+
+
+@bottle.route("/media/<media_id:int>")
+def serve_media(media_id):
+    found = studio.media_file(media_id)
+    if not found:
+        raise bottle.HTTPError(404)
+    root, rel_path = found
+    return bottle.static_file(rel_path, root=root)
+
+
+def start(data_dir, demo=False, port=0, open_window=True):
+    global studio
+    studio = Studio(data_dir, demo=demo)
+    if demo:
+        source, destination = create_demo_folders(data_dir)
+        studio.config.update(source, destination)
+    if studio.config.is_complete and os.path.isdir(studio.config.source_dir):
+        studio.start_scan()
+    eel.init(os.path.join(APP_DIR, "web"))
+    mode = ("chrome" if chrome.find_path() else "default") if open_window else None
+    eel.start("index.html", mode=mode, port=port, cmdline_args=["--start-maximized"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Prepare and post Instagram photo dumps.")
+    parser.add_argument("--demo", action="store_true", help="try the app with generated photos; uploading is off")
+    parser.add_argument("--port", type=int, default=0, help="port to use (default: any free port)")
+    parser.add_argument("--no-window", action="store_true", help="start without opening a window")
+    options = parser.parse_args()
+    if options.no_window and not options.port:
+        parser.error("--no-window needs --port")
+    if options.demo:
+        with tempfile.TemporaryDirectory(prefix="photo-dump-demo-", ignore_cleanup_errors=True) as folder:
+            start(folder, demo=True, port=options.port, open_window=not options.no_window)
+    else:
+        start(APP_DIR, port=options.port, open_window=not options.no_window)
+
 
 if __name__ == "__main__":
-    initial_config = load_config()
-    os.makedirs(STAGING_DIR, exist_ok=True)
-    os.makedirs(initial_config["vault_dir"], exist_ok=True)
-    
-    eel.start(
-        'index.html', 
-        mode='chrome', 
-        cmdline_args=['--start-maximized']
-    )
+    main()

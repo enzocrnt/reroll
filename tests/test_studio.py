@@ -1,0 +1,130 @@
+import os
+import time
+
+import pytest
+
+from src.studio import Studio, StudioError
+
+
+def wait_until(check, timeout=5):
+    deadline = time.monotonic() + timeout
+    while not check():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
+
+
+@pytest.fixture
+def studio(tmp_path, make_media):
+    for number in range(5):
+        make_media(tmp_path / "source" / f"IMG_20240101_{number}.jpg")
+
+    def make(upload=None):
+        studio = Studio(tmp_path / "data", upload=upload)
+        studio.save_folders(str(tmp_path / "source"), str(tmp_path / "destination"))
+        wait_until(lambda: not studio.scan_status()["running"])
+        return studio
+
+    return make
+
+
+def upload_batch(studio):
+    key = studio.create_batch("2024-01-01", [i["id"] for i in studio.pick("2024-01-01", count=2)])["key"]
+    studio.start_upload(key)
+    wait_until(lambda: not studio.upload_status()["running"])
+    return key
+
+
+def fake_upload(result, submit=True):
+    def upload(paths, caption, profile_dir, on_progress, on_submit):
+        on_progress("Sharing")
+        if submit:
+            on_submit()
+        return result, "message"
+
+    return upload
+
+
+def test_new_user_has_to_choose_folders(tmp_path):
+    studio = Studio(tmp_path / "data")
+    state = studio.state()
+    assert not state["configured"] and state["source"] == state["destination"] == ""
+    assert studio.calendar() == {}
+    for action in (studio.start_scan, studio.batches, lambda: studio.pick("2024-01-01")):
+        with pytest.raises(StudioError, match="Choose your"):
+            action()
+
+
+def test_disconnected_folders_are_reported_not_fatal(studio, tmp_path):
+    studio().config
+    os.rename(tmp_path / "source", tmp_path / "gone")
+    reopened = Studio(tmp_path / "data")
+    assert reopened.state()["configured"] and not reopened.state()["sourceConnected"]
+    with pytest.raises(StudioError, match="Reconnect"):
+        reopened.pick("2024-01-01")
+
+
+def test_posted_files_are_left_out_until_included(studio):
+    app = studio(fake_upload("posted"))
+    upload_batch(app)
+    assert app.batches() == []
+    assert len(app.pick("2024-01-01")) == 3
+    assert len(app.pick("2024-01-01", include_posted=True)) == 5
+
+
+def test_batches_posted_by_older_versions_are_recognised(studio, tmp_path):
+    app = studio()
+    original = tmp_path / "source" / "IMG_20240101_0.jpg"
+    old = tmp_path / "destination" / "POSTED_01-01-2024"
+    old.mkdir()
+    (old / "00_IMG_20240101_0.jpg").write_bytes(original.read_bytes())
+    app.start_scan()
+    wait_until(lambda: not app.scan_status()["running"])
+    assert len(app.pick("2024-01-01")) == 4
+
+
+@pytest.mark.parametrize(
+    "result, submit, status",
+    [("failed", False, "staged"), ("failed", True, "staged"), ("unconfirmed", True, "unconfirmed")],
+)
+def test_batches_that_were_not_posted_stay_queued(studio, result, submit, status):
+    app = studio(fake_upload(result, submit))
+    key = upload_batch(app)
+    assert [(b["key"], b["status"]) for b in app.batches()] == [(key, status)]
+    assert len(app.pick("2024-01-01")) == 5
+
+
+def test_crash_after_share_leaves_the_batch_unconfirmed(studio):
+    def upload(paths, caption, profile_dir, on_progress, on_submit):
+        on_submit()
+        raise RuntimeError("crash")
+
+    app = studio(upload)
+    upload_batch(app)
+    assert app.batches()[0]["status"] == "unconfirmed"
+    app.mark_posted(app.batches()[0]["key"])
+    assert app.batches() == [] and len(app.pick("2024-01-01")) == 3
+
+
+def test_only_one_upload_runs_and_its_batch_is_protected(studio):
+    release = []
+
+    def upload(paths, caption, profile_dir, on_progress, on_submit):
+        wait_until(lambda: release)
+        return "posted", ""
+
+    app = studio(upload)
+    ids = [item["id"] for item in app.pick("2024-01-01", count=1)]
+    key = app.create_batch("2024-01-01", ids)["key"]
+    app.start_upload(key)
+    try:
+        for action in (app.start_upload, app.remove_batch, app.mark_posted):
+            with pytest.raises(StudioError):
+                action(key)
+    finally:
+        release.append(True)
+    wait_until(lambda: not app.upload_status()["running"])
+
+
+def test_demo_mode_never_uploads(tmp_path):
+    with pytest.raises(StudioError, match="demo"):
+        Studio(tmp_path, demo=True).start_upload("STAGED_01-01-2024")
