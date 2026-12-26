@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from src.studio import Studio, StudioError
+from reroll.studio import Studio, StudioError
 
 
 def wait_until(check, timeout=5):

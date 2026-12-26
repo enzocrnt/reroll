@@ -1,7 +1,7 @@
 import pytest
 
-import app
-from src.studio import Studio, StudioError
+from reroll import app
+from reroll.studio import Studio, StudioError
 
 
 def test_known_errors_reach_the_interface_quietly(tmp_path, monkeypatch, capfd):

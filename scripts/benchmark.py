@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.media_index import MediaIndex  # noqa: E402
+from reroll.media_index import MediaIndex  # noqa: E402
 
 DAYS = 365
 TARGET = "2024-01-01"

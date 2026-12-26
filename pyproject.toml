@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reroll"
+description = "Turn a messy folder of photos into Instagram carousels, one day at a time."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dynamic = ["version", "dependencies"]
+
+[project.urls]
+Source = "https://github.com/enzocrnt/instagram-dump-automation"
+
+[project.scripts]
+reroll = "reroll.app:main"
+
+[tool.setuptools]
+packages = ["reroll"]
+
+[tool.setuptools.package-data]
+reroll = ["web/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "reroll.__version__" }
+dependencies = { file = "requirements.txt" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

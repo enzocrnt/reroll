@@ -13,8 +13,8 @@ import tempfile
 from PIL import Image, ImageOps
 from send2trash import send2trash
 
-from src.history import fingerprint
-from src.media_types import HEIC_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
+from reroll.history import fingerprint
+from reroll.media_types import HEIC_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
 
 STAGED, UNCONFIRMED, POSTED = "staged", "unconfirmed", "posted"
 

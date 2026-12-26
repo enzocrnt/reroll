@@ -3,8 +3,8 @@ import os
 import pytest
 from PIL import Image
 
-from src import batches as module
-from src.batches import BatchError, BatchStore, default_caption
+from reroll import batches as module
+from reroll.batches import BatchError, BatchStore, default_caption
 
 
 @pytest.fixture

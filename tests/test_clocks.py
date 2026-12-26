@@ -2,9 +2,9 @@ import datetime
 
 import pytest
 
-from src.config import Config, ConfigError
-from src.dates import when_taken
-from src.media_index import MediaIndex
+from reroll.config import Config, ConfigError
+from reroll.dates import when_taken
+from reroll.media_index import MediaIndex
 
 SONY_XML = (
     b'<CreationDate value="2024-05-07T21:41:58+09:00"/>'

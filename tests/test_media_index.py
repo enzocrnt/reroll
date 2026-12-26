@@ -6,10 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from PIL import Image
 
-from src import media_index as module
-from src.dates import date_from_filename
-from src.media_index import MediaIndex, ScanCancelled, SourceUnavailable
-from src.thumbnails import thumbnail
+from reroll import media_index as module
+from reroll.dates import date_from_filename
+from reroll.media_index import MediaIndex, ScanCancelled, SourceUnavailable
+from reroll.thumbnails import thumbnail
 
 
 @pytest.fixture

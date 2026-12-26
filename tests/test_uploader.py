@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from src import uploader
-from src.uploader import FAILED, POSTED, UNCONFIRMED, upload_carousel
+from reroll import uploader
+from reroll.uploader import FAILED, POSTED, UNCONFIRMED, upload_carousel
 
 PAGE = (Path(__file__).parent / "fake_instagram.html").read_bytes()
 

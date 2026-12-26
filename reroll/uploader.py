@@ -13,7 +13,7 @@ from selenium.common.exceptions import (
 )
 from selenium.webdriver.common.by import By
 
-from src.media_types import MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
+from reroll.media_types import MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
 
 POSTED, FAILED, UNCONFIRMED = "posted", "failed", "unconfirmed"
 

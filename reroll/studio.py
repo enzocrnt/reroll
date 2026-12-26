@@ -4,13 +4,13 @@ import datetime
 import os
 import threading
 
-from src import uploader
-from src.batches import STAGED, UNCONFIRMED, BatchError, BatchStore
-from src.config import Config, ConfigError
-from src.history import PostHistory, fingerprint
-from src.media_index import MediaIndex, ScanCancelled, SourceUnavailable
-from src.media_types import HEIC_SUPPORTED, MAX_BATCH_SIZE
-from src.thumbnails import thumbnail
+from reroll import uploader
+from reroll.batches import STAGED, UNCONFIRMED, BatchError, BatchStore
+from reroll.config import Config, ConfigError
+from reroll.history import PostHistory, fingerprint
+from reroll.media_index import MediaIndex, ScanCancelled, SourceUnavailable
+from reroll.media_types import HEIC_SUPPORTED, MAX_BATCH_SIZE
+from reroll.thumbnails import thumbnail
 
 
 class StudioError(Exception):
@@ -41,6 +41,7 @@ class Studio:
     def state(self):
         return {
             "demo": self.demo,
+            "canPost": not self.demo,
             "configured": self.config.is_complete,
             "source": self.config.source_dir,
             "destination": self.config.destination_dir,

@@ -5,8 +5,8 @@ import random
 import sqlite3
 from contextlib import contextmanager
 
-from src.dates import when_taken
-from src.media_types import media_kind
+from reroll.dates import when_taken
+from reroll.media_types import media_kind
 
 # Raise this when the table changes. The index is rebuilt from the source folder.
 _VERSION = 2

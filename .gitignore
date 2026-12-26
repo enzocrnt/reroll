@@ -26,3 +26,9 @@ database/
 # VS Code environment preferences
 .vscode/
 .idea/
+
+# Build output
+_site/
+build/
+dist/
+*.egg-info/

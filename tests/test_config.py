@@ -3,8 +3,8 @@ import os
 
 import pytest
 
-from src import config as module
-from src.config import Config, ConfigError
+from reroll import config as module
+from reroll.config import Config, ConfigError
 
 
 @pytest.fixture

@@ -56,10 +56,10 @@ Your settings, photo index and Chrome session stay on your computer. The `databa
 | Part | Job |
 | --- | --- |
 | `app.py` | Connects the web interface to Python, using Eel |
-| `src/studio.py` | App logic, separate from the interface |
-| `src/media_index.py` | SQLite index of the source folder |
-| `src/batches.py` | Staged and posted batches, stored as normal folders |
-| `src/uploader.py` | Posts through instagram.com, using Selenium |
+| `reroll/studio.py` | App logic, separate from the interface |
+| `reroll/media_index.py` | SQLite index of the source folder |
+| `reroll/batches.py` | Staged and posted batches, stored as normal folders |
+| `reroll/uploader.py` | Posts through instagram.com, using Selenium |
 | `web/` | Interface in plain HTML, CSS and JavaScript |
 
 ### Making rerolls fast
@@ -90,7 +90,7 @@ The uploader tests run real Chrome against a local stand-in page. They never con
 
 ## Limits
 
-- Posting depends on Instagram's website in English. If Instagram changes its page, the selectors in `src/uploader.py` may need an update.
+- Posting depends on Instagram's website in English. If Instagram changes its page, the selectors in `reroll/uploader.py` may need an update.
 - Instagram may restrict accounts that use automation. Use it at your own risk.
 - Supported files: JPEG, PNG, HEIC, MP4 and MOV.
 - Video dates come from the filename, Sony camera metadata, or the modified time. Metadata from other cameras isn't read yet.
