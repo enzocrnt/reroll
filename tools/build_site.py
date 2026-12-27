@@ -18,12 +18,14 @@ from reroll.demo import create_demo_folders  # noqa: E402
 from reroll.media_index import MediaIndex  # noqa: E402
 from reroll.thumbnails import thumbnail  # noqa: E402
 
+OWNER = "enzocrnt"  # The name shown on the privacy and terms pages.
+
+# GitHub Pages can't send security headers, so each page carries its own policy.
+POLICY = """<meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">"""
 BADGE = """
-        <a class="online-demo" href="../#install"><b>Online demo</b> Sample photos, and nothing is really posted. <u>Get Reroll</u></a>
-        <style>
-            .online-demo { display: block; margin-bottom: 14px; color: var(--muted); font-size: 13px; text-align: center; text-decoration: none; }
-            .online-demo b { margin-right: 6px; color: var(--accent); }
-        </style>"""
+        <p class="online-demo"><b>Online demo</b> Sample photos, and nothing is really posted. What you type stays in this tab.
+            Not affiliated with Instagram or Meta. <a href="../#install">Get Reroll</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>"""
 
 
 def replace_once(text, old, new):
@@ -40,8 +42,9 @@ def build(output):
 
     owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "").partition("/")
     address = f"https://{owner}.github.io/{repo}/" if repo else ""
-    page = output / "index.html"
-    page.write_text(page.read_text("utf-8").replace("{{SITE}}", address), "utf-8", newline="\n")
+    for page in output.glob("*.html"):
+        html = replace_once(page.read_text("utf-8"), '<meta charset="utf-8">', POLICY)
+        page.write_text(html.replace("{{SITE}}", address).replace("{{OWNER}}", OWNER), "utf-8", newline="\n")
     build_demo(output / "demo")
 
 
@@ -53,6 +56,8 @@ def build_demo(demo):
     html = replace_once((web / "index.html").read_text("utf-8"), 'src="eel.js"', 'src="backend.js"')
     html = replace_once(html, "<title>Reroll</title>", "<title>Reroll · online demo</title>")
     html = replace_once(html, "    <main>", "    <main>" + BADGE)
+    html = replace_once(html, '<meta charset="UTF-8">', POLICY)
+    html = replace_once(html, "</head>", '    <link rel="stylesheet" href="demo.css">\n</head>')
     (demo / "index.html").write_text(html, "utf-8", newline="\n")
 
     (demo / "thumbnail").mkdir()

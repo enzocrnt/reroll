@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="site.css">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <a class="brand" href="./" aria-label="Reroll home"><img src="icon.svg" alt="" width="30" height="30"><span>Reroll</span></a>
     <nav>
@@ -22,7 +23,7 @@
     </nav>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <section class="hero">
       <img src="icon.svg" alt="" width="84" height="84">
       <h1>Years of photos.<br>One good dump at a time.</h1>
@@ -89,47 +90,34 @@
         <li><b>Get Python 3.11 or newer</b> from <a href="https://www.python.org/downloads/">python.org</a>, and <a href="https://git-scm.com/downloads">Git</a>.
           <span data-show="win">In the Python installer, tick <i>Add python.exe to PATH</i> before you click Install.</span></li>
         <li><b>Install Reroll</b> in <span data-show="win">PowerShell</span><span data-show="unix" hidden>Terminal</span>:
-          <div class="cmd"><code data-win='python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"'
-            data-unix='python3 -m venv ~/.reroll && ~/.reroll/bin/pip install "reroll @ git+https://github.com/enzocrnt/reroll"'>python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"</code><button type="button" data-copy>Copy</button></div></li>
+          <div class="cmd"><code id="command1" data-win='python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"'
+            data-unix='python3 -m venv ~/.reroll && ~/.reroll/bin/pip install "reroll @ git+https://github.com/enzocrnt/reroll"'>python -m pip install "reroll @ git+https://github.com/enzocrnt/reroll"</code><button type="button" data-copy aria-describedby="command1">Copy</button></div></li>
         <li data-show="win"><b>Make the icon.</b> This puts Reroll on your desktop and in the Start menu:
-          <div class="cmd"><code>python -m reroll shortcut</code><button type="button" data-copy>Copy</button></div></li>
+          <div class="cmd"><code id="command2">python -m reroll shortcut</code><button type="button" data-copy aria-describedby="command2">Copy</button></div></li>
         <li><b>Try it with sample photos.</b> Demo mode can't post anything:
-          <div class="cmd"><code data-win="python -m reroll --demo" data-unix="~/.reroll/bin/reroll --demo">python -m reroll --demo</code><button type="button" data-copy>Copy</button></div></li>
+          <div class="cmd"><code id="command3" data-win="python -m reroll --demo" data-unix="~/.reroll/bin/reroll --demo">python -m reroll --demo</code><button type="button" data-copy aria-describedby="command3">Copy</button></div></li>
         <li><b>Use it with your photos.</b> <span data-show="win">Double-click the Reroll icon</span><span data-show="unix" hidden>Start it</span>, then choose where your photos are and where copies should go.
-          <div class="cmd" data-show="unix" hidden><code data-win="python -m reroll" data-unix="~/.reroll/bin/reroll">python -m reroll</code><button type="button" data-copy>Copy</button></div>
+          <div class="cmd" data-show="unix" hidden><code id="command4" data-win="python -m reroll" data-unix="~/.reroll/bin/reroll">python -m reroll</code><button type="button" data-copy aria-describedby="command4">Copy</button></div>
           <span class="hint">Posting needs Google Chrome. The first time, you log in to Instagram in the window that opens. Reroll never sees your password.</span></li>
       </ol>
       <p class="note">Instagram may restrict accounts that use automation, so post at your own risk. Posting works with Instagram in English,
-        and may need an update when Instagram changes its website. Reroll isn't affiliated with Instagram or Meta.</p>
+        and may need an update when Instagram changes its website. See the <a href="terms.html#instagram">terms</a>.</p>
+      <p class="visually-hidden" id="copyStatus" role="status"></p>
     </section>
   </main>
 
   <footer>
     <img src="icon.svg" alt="" width="22" height="22">
     <span>Reroll · free and open source under the MIT license</span>
+    <a href="privacy.html">Privacy</a>
+    <a href="privacy.html#storage">Cookies and storage</a>
+    <a href="terms.html">Terms</a>
+    <a href="https://github.com/enzocrnt/reroll/issues">Contact</a>
     <a href="https://github.com/enzocrnt/reroll">Source on GitHub</a>
     <a href="https://enzocrnt.github.io/offload/">Also by me: offload</a>
+    <p>Not affiliated with, sponsored or endorsed by Instagram or Meta. Instagram is a trademark of Meta Platforms, Inc.</p>
   </footer>
 
-  <script>
-    function pickOS(os) {
-      for (const button of document.querySelectorAll("[data-os]")) button.setAttribute("aria-pressed", String(button.dataset.os === os));
-      for (const element of document.querySelectorAll("[data-show]")) element.hidden = element.dataset.show !== os;
-      for (const code of document.querySelectorAll("code[data-win]")) code.textContent = code.dataset[os];
-    }
-    for (const button of document.querySelectorAll("[data-os]")) button.addEventListener("click", () => pickOS(button.dataset.os));
-    pickOS(/Mac|Linux|X11|CrOS/.test(navigator.userAgent) ? "unix" : "win");
-    for (const button of document.querySelectorAll("[data-copy]")) {
-      button.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(button.previousElementSibling.textContent);
-          button.textContent = "Copied";
-        } catch {
-          button.textContent = "Select it";
-        }
-        setTimeout(() => (button.textContent = "Copy"), 1600);
-      });
-    }
-  </script>
+  <script src="site.js"></script>
 </body>
 </html>

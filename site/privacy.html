@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Reroll</title>
+  <meta name="description" content="What the Reroll website, online demo and app store, and what they don't collect.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Reroll home"><img src="icon.svg" alt="" width="30" height="30"><span>Reroll</span></a>
+    <nav>
+      <a href="./#about">About</a>
+      <a href="./#how">Features</a>
+      <a href="./#install">Install</a>
+      <a href="https://github.com/enzocrnt/reroll" class="gh">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main" class="policy" tabindex="-1">
+    <h1>Privacy, cookies and storage</h1>
+    <p>Last updated December 28, 2026</p>
+    <p>Reroll is a free, open source project by <b>{{OWNER}}</b>. This page covers this website, the online demo and the app you install.</p>
+    <p><b>In short:</b> the website has no accounts, analytics, ads, tracking or cookies of its own. The app keeps your photos and settings
+      on your computer, and only sends what you choose to post to Instagram.</p>
+
+    <h2 id="website">This website</h2>
+    <p>I don't collect or receive any information about visitors. The site has no sign-up or contact forms, and it doesn't load fonts,
+      scripts or images from other companies.</p>
+    <p>The site is hosted by GitHub Pages. GitHub says it
+      <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">logs and stores visitors' IP addresses for security</a>.
+      I don't run those servers. GitHub may process data in the United States and other countries.
+      Its <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">privacy statement</a> explains how, for how long, and how to use your rights with GitHub.</p>
+
+    <h2 id="storage">Cookies and storage</h2>
+    <p>This website sets no cookies. The online demo saves one item in your browser, only after you change a setting:</p>
+    <ul>
+      <li><b>Name:</b> <code>reroll-demo</code>, in session storage</li>
+      <li><b>What it holds:</b> your demo choices, such as the theme, dates, number of files, photo shape and options</li>
+      <li><b>Why:</b> so your choices are still there if you reload the page</li>
+      <li><b>How long:</b> until you close the tab. It is never sent to me or anyone else.</li>
+    </ul>
+    <p>There is no consent banner because nothing is used to track you. To avoid this storage, don't change settings in the demo, or block site data in your browser.
+      Earlier versions of the demo kept the same item in local storage. Opening the demo now deletes it.</p>
+
+    <h2 id="demo">The online demo</h2>
+    <p>The demo only uses generated sample pictures. Captions and anything else you type stay in the page's memory and disappear when you reload or close it.
+      Nothing is uploaded or posted.</p>
+
+    <h2 id="app">The app on your computer</h2>
+    <p>I receive nothing from the app. It keeps these on your computer:</p>
+    <ul>
+      <li>your folder choices, preferences and camera clock corrections</li>
+      <li>an index of your photos: file names, sizes, dates and camera models, plus small previews</li>
+      <li>copies of the photos you choose, with their captions, in the folder you picked</li>
+      <li>a record of which files were posted, and an activity log</li>
+      <li>a separate Chrome profile that holds your Instagram login session. Don't share this folder.</li>
+    </ul>
+    <p>To delete this data, delete Reroll's data folder and the folder of copies you chose. Your original photos are separate.</p>
+    <p>The app connects to other companies in these cases:</p>
+    <ul>
+      <li><b>Instagram,</b> when you post. The photos and caption you chose, and any details inside those files, such as location, are sent to Instagram
+        under <a href="https://privacycenter.instagram.com/policy">its privacy policy</a>. You type your password into Instagram's page. Reroll's code doesn't read or save it.</li>
+      <li><b>Google,</b> because posting uses Google Chrome. Selenium, the tool that controls Chrome, may also download a matching driver.</li>
+      <li><b>GitHub and the Python Package Index,</b> when you install or update.</li>
+    </ul>
+    <p>Selenium can send anonymous usage statistics to its makers. Reroll now turns this off. Copies installed before this page was published
+      left it on, so install Reroll again to turn it off.</p>
+
+    <h2 id="issues">If you contact me</h2>
+    <p>If you open a GitHub issue, I can see your GitHub username and what you write, and so can everyone else. I use it only to answer you and improve Reroll,
+      which is my legitimate interest in looking after the project. GitHub keeps the issue until it's deleted. You can edit your own issue, or ask me to delete it.</p>
+
+    <h2 id="rights">Your rights</h2>
+    <p>Depending on where you live, including the Philippines, the EU, the UK and California, you may have the right to see, correct, delete or object to the use of
+      your personal information. For anything you posted in an issue, ask me there. For GitHub's logs or your account, ask GitHub.</p>
+    <p>You can also complain to your privacy regulator, such as the <a href="https://privacy.gov.ph/">National Privacy Commission</a> in the Philippines,
+      the <a href="https://ico.org.uk/make-a-complaint/">ICO</a> in the UK, or your <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">data protection authority</a> in the EU.</p>
+    <p>I don't sell or share personal information. This site doesn't track you across websites, so it works the same with or without a Do Not Track signal.</p>
+
+    <h2 id="changes">Changes</h2>
+    <p>If what Reroll stores or sends changes, I'll update this page and its date. Earlier versions are in the <a href="https://github.com/enzocrnt/reroll/commits/main/site/privacy.html">public history</a>.</p>
+
+    <h2 id="contact">Contact</h2>
+    <p>Open an issue on <a href="https://github.com/enzocrnt/reroll/issues">GitHub Issues</a>. You need a GitHub account.
+      <b>Issues are public.</b> Don't post private details there, such as passwords, addresses, ID numbers or personal photos.</p>
+  </main>
+
+  <footer>
+    <img src="icon.svg" alt="" width="22" height="22">
+    <span>Reroll · free and open source under the MIT license</span>
+    <a href="privacy.html">Privacy</a>
+    <a href="privacy.html#storage">Cookies and storage</a>
+    <a href="terms.html">Terms</a>
+    <a href="https://github.com/enzocrnt/reroll/issues">Contact</a>
+    <a href="https://github.com/enzocrnt/reroll">Source on GitHub</a>
+    <a href="https://enzocrnt.github.io/offload/">Also by me: offload</a>
+    <p>Not affiliated with, sponsored or endorsed by Instagram or Meta. Instagram is a trademark of Meta Platforms, Inc.</p>
+  </footer>
+</body>
+</html>
