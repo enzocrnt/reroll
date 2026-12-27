@@ -2,6 +2,7 @@
 
 import http.server
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -171,3 +172,12 @@ def test_invalid_batches_never_open_chrome(tmp_path, monkeypatch, paths, caption
     monkeypatch.setattr(uploader, "_open_chrome", lambda *args: pytest.fail("Chrome was opened"))
     status, text = upload_carousel(paths, caption, tmp_path)
     assert status == FAILED and message in text
+
+
+def test_selenium_statistics_are_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("SE_AVOID_STATS", "")
+    monkeypatch.delenv("SE_AVOID_STATS")
+    seen = []
+    monkeypatch.setattr(uploader.webdriver, "Chrome", lambda **options: seen.append(os.environ.get("SE_AVOID_STATS")))
+    uploader._open_chrome(str(tmp_path), headless=True)
+    assert seen == ["true"]

@@ -192,6 +192,8 @@ def _open_chrome(profile_dir, headless):
     try:
         # Without this, a black console window opens when Reroll is started from its icon.
         flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        # Selenium sends usage statistics to its makers unless told not to.
+        os.environ.setdefault("SE_AVOID_STATS", "true")
         service = webdriver.ChromeService(popen_kw={"creation_flags": flags})
         return webdriver.Chrome(options=options, service=service)
     except SessionNotCreatedException as error:
