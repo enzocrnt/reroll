@@ -220,10 +220,14 @@ new ResizeObserver(fitGrid).observe($('grid'));
 
 function createTile(item, position) {
     const media = thumbnail(item);
+    const date = item.takenAt && options().dates ? shortDate(item.takenAt) : '';
+    // The words shown on the tile come first, so speech control can find it by them.
+    const shown = [position + 1, date, item.locked && 'Locked'].filter(Boolean).join(' ');
     const tile = el('button', {
         type: 'button', className: 'tile' + (item.locked ? ' locked' : ''), draggable: true, title: item.name,
-        'aria-pressed': item.locked, 'aria-label': `${position + 1}. ${item.name}, ${item.kind}. Lock`,
-    }, media, badge('position', String(position + 1)));
+        'aria-pressed': item.locked, 'aria-label': `${shown}, ${item.name}, ${item.kind}. Lock`,
+    }, media, badge('position', String(position + 1)), ' ');
+    if (date) tile.append(badge('date', date), ' ');
     if (item.kind === 'video') {
         tile.append(badge('kind', icon('play')));
         const play = () => media.play().catch(() => {});
@@ -234,7 +238,6 @@ function createTile(item, position) {
         tile.addEventListener('blur', stop);
     }
     if (item.locked) tile.append(badge('lock', icon('lock'), 'Locked'));
-    if (item.takenAt && options().dates) tile.append(badge('date', shortDate(item.takenAt)));
 
     tile.addEventListener('click', () => {
         item.locked = !item.locked;
@@ -263,7 +266,7 @@ function createTile(item, position) {
         if (dragFrom !== null) move(dragFrom, position);
     });
     const enlarge = el('button', { type: 'button', className: 'enlarge-tile', 'aria-label': `View photo ${position + 1} large`,
-        title: 'View large', onclick: () => openViewer(deck, position) }, icon('expand'));
+        title: 'View large', onclick: () => openViewer(deck, position, move) }, icon('expand'));
     return el('li', {}, tile, enlarge);
 }
 

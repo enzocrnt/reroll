@@ -99,12 +99,12 @@ export function fileUrl(size, item) {
 export const batchItems = batch =>
     batch.media.map(media => ({ ...media, batch: batch.key, stored: media.name }));
 
-/** A square photo or video that explains itself when it can't be shown. */
-export function thumbnail(item) {
+/** A square photo or video that explains itself when it can't be shown. Pass `alt` when no text beside it names it. */
+export function thumbnail(item, alt = '') {
     const video = item.kind === 'video';
     const media = video
         ? el('video', { muted: true, loop: true, playsInline: true, preload: 'metadata', src: fileUrl('media', item) })
-        : el('img', { alt: '', draggable: false, src: fileUrl('thumbnail', item) });
+        : el('img', { alt, draggable: false, src: fileUrl('thumbnail', item) });
     media.addEventListener('error', () =>
         media.replaceWith(el('span', { className: 'unavailable' }, `No preview: ${item.name}`)));
     return media;

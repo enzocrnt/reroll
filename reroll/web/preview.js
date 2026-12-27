@@ -139,10 +139,14 @@ export function createPreview(container, onShape = null) {
 
 let viewed = [];
 let viewedAt = 0;
+let moveViewed = null;
 
-export function openViewer(items, position) {
+/** `onMove(from, to)` reorders `items`. With it, the view has buttons for people who can't drag. */
+export function openViewer(items, position, onMove = null) {
     if (!items.length) return;
     viewed = items;
+    moveViewed = onMove;
+    $('viewerMove').hidden = !onMove;
     showLarge(position);
     $('viewer').showModal();
 }
@@ -156,10 +160,19 @@ function showLarge(position) {
     $('viewerName').textContent = `${position + 1} of ${viewed.length} · ${viewed[position].name}`;
     $('viewerBack').hidden = position === 0;
     $('viewerForward').hidden = position === viewed.length - 1;
+    $('viewerEarlier').disabled = position === 0;
+    $('viewerLater').disabled = position === viewed.length - 1;
+}
+
+function moveLarge(step) {
+    moveViewed(viewedAt, viewedAt + step);
+    showLarge(viewedAt + step);
 }
 
 $('viewerBack').addEventListener('click', () => showLarge(viewedAt - 1));
 $('viewerForward').addEventListener('click', () => showLarge(viewedAt + 1));
+$('viewerEarlier').addEventListener('click', () => moveLarge(-1));
+$('viewerLater').addEventListener('click', () => moveLarge(1));
 $('viewerClose').addEventListener('click', () => $('viewer').close());
 $('viewer').addEventListener('close', () => $('viewerMedia').replaceChildren());
 $('viewer').addEventListener('keydown', event => {

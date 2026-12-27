@@ -89,7 +89,7 @@ function tally(length) {
 }
 
 function choice(name, total, selected, period) {
-    return el('button', { type: 'button', className: `choice ${selected ? 'selected' : ''}`, disabled: !total, 'aria-pressed': selected,
+    return el('button', { type: 'button', className: `choice ${selected ? 'selected' : ''}`, disabled: !total, 'aria-pressed': Boolean(selected),
         onclick: () => done(period) }, el('b', {}, name), el('span', { className: 'muted small' }, total ? files(total) : 'No files'));
 }
 

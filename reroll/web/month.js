@@ -34,7 +34,7 @@ export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = 
             'data-day': day, 'aria-pressed': stateOf(day) !== '',
             'aria-label': `${MONTHS[number - 1]} ${index + 1}, ${count ? files(count) : 'no files'}${done ? ', already posted from' : ''}`,
             onclick: () => onDay(day),
-        }, el('span', { className: 'number' }, String(index + 1)), el('span', { className: 'count' }, count ? count.toLocaleString() : ''));
+        }, el('span', { className: 'number' }, String(index + 1)), ' ', el('span', { className: 'count' }, count ? count.toLocaleString() : ''));
         if (done) cell.append(icon('check'));
         return cell;
     });

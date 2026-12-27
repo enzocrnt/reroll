@@ -34,7 +34,7 @@ async function showDay() {
     $('dayTitle').textContent = label({ kind: 'day', days: [day] });
     $('dayInfo').textContent = files(app.calendar[day]) + (app.postedDays.has(day) ? ', already posted from' : '');
     const samples = await call('pick_media', [day], 'all', 6, [], { include_posted: true, include_queued: true });
-    if (request === latest) $('daySamples').replaceChildren(...samples.map(item => el('div', { className: 'tile' }, thumbnail(item))));
+    if (request === latest) $('daySamples').replaceChildren(...samples.map(item => el('div', { className: 'tile' }, thumbnail(item, item.name))));
 }
 
 async function createFrom(period) {

@@ -10,6 +10,7 @@
     <script src="main.js" type="module"></script>
 </head>
 <body>
+    <!-- Several icons are based on Tabler Icons (MIT). See THIRD_PARTY_NOTICES.md. -->
     <svg hidden fill="none" stroke="currentColor">
         <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01" stroke-width="2.6"/></symbol>
         <symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4 8-4ZM4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
@@ -257,7 +258,11 @@
 
     <dialog class="viewer" id="viewer" aria-labelledby="viewerName">
         <div id="viewerMedia"></div>
-        <p id="viewerName"></p>
+        <p id="viewerName" aria-live="polite"></p>
+        <div id="viewerMove" hidden>
+            <button class="button" id="viewerEarlier" type="button">Move earlier</button>
+            <button class="button" id="viewerLater" type="button">Move later</button>
+        </div>
         <button class="arrow back" id="viewerBack" type="button" aria-label="Previous photo"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
         <button class="arrow forward" id="viewerForward" type="button" aria-label="Next photo"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
         <button class="arrow enlarge" id="viewerClose" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>

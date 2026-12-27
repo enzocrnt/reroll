@@ -95,7 +95,7 @@ class Page:
 @pytest.fixture
 def page(browser):
     browser.get(browser.address)
-    browser.execute_script("localStorage.clear()")
+    browser.execute_script("sessionStorage.clear()")
     browser.get_log("browser")
     browser.refresh()
     page = Page(browser)
@@ -274,8 +274,7 @@ def test_calendar_and_large_view(page):
     assert not page.all(".grid .locked")
 
 
-def test_text_is_readable_in_both_themes(page):
-    script = """
+LOW_CONTRAST = """
         const parse = value => value.match(/[\\d.]+/g).map(Number);
         const light = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
             .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
@@ -290,6 +289,9 @@ def test_text_is_readable_in_both_themes(page):
             if (ratio < 4.5) found.push([node.textContent.trim().slice(0, 40), ratio.toFixed(2)]);
         }
         return found;"""
+
+
+def test_text_is_readable_in_both_themes(page):
     page.save()
     for theme in ("dark", "light"):
         page.go("settings")
@@ -297,7 +299,48 @@ def test_text_is_readable_in_both_themes(page):
         for name in ("settings", "create", "queue", "calendar"):
             page.go(name)
             page.wait(page.one(f"[data-page={name}]").is_displayed)
-            assert page.driver.execute_script(script) == [], (theme, name)
+            assert page.driver.execute_script(LOW_CONTRAST) == [], (theme, name)
+
+
+@pytest.mark.parametrize("name", ["", "privacy.html", "terms.html"])
+@pytest.mark.parametrize("width", [320, 1440])
+def test_website_is_readable_and_fits(page, name, width):
+    size = {"width": width, "height": 800, "deviceScaleFactor": 1, "mobile": False}
+    page.driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", size)
+    try:
+        page.driver.get(page.driver.address.replace("demo/", name))
+        assert page.driver.execute_script(LOW_CONTRAST) == []
+        assert page.driver.execute_script("return document.documentElement.scrollWidth <= innerWidth")
+        page.one("body").send_keys(Keys.TAB)
+        assert page.driver.switch_to.active_element.text == "Skip to content"
+        page.driver.switch_to.active_element.send_keys(Keys.ENTER)
+        assert page.driver.switch_to.active_element.get_attribute("id") == "main"
+    finally:
+        page.driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+
+
+def test_demo_only_stores_choices_for_this_tab(page):
+    stored = "return [Object.keys(sessionStorage), Object.keys(localStorage), document.cookie]"
+    page.driver.execute_script("localStorage.setItem('reroll-demo', '{}')")  # Left by an older version.
+    page.driver.refresh()
+    page.wait(lambda: len(page.names()) == 20)
+    assert page.driver.execute_script(stored) == [[], [], ""]
+    page.go("settings")
+    page.click("[data-theme-choice=light]")
+    page.wait(lambda: page.driver.execute_script(stored) == [["reroll-demo"], [], ""])
+
+
+def test_photos_can_be_moved_without_dragging(page):
+    first, second, third = page.names()[:3]
+    ActionChains(page.driver).move_to_element(page.one(".grid li:nth-child(1)")).perform()
+    page.click(".grid li:nth-child(1) .enlarge-tile")
+    assert not page.one("#viewerEarlier").is_enabled()
+    page.click("#viewerLater")
+    page.click("#viewerLater")
+    assert page.one("#viewerName").text.startswith("3 of") and first in page.one("#viewerName").text
+    page.click("#viewerEarlier")
+    page.click("#viewerClose")
+    assert page.names()[:3] == [second, first, third]
 
 
 def test_periods(page):
