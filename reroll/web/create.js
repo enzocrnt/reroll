@@ -179,6 +179,7 @@ function render(focusPosition = null) {
     $('editBanner').hidden = !editing;
     if (editing) $('editTitle').textContent = `Editing “${batchName(editing.batch)}” from your queue`;
     renderPreview();
+    fitGrid();
     if (focusPosition !== null) grid.children[focusPosition]?.firstChild.focus();
 }
 
@@ -195,6 +196,27 @@ function shortDate(takenAt) {
     const [year, month, day] = takenAt.slice(0, 10).split('-').map(Number);
     return `${SHORT_MONTHS[month - 1]} ${day}` + (['all', 'anniversary'].includes(period?.kind) ? `, ${year}` : '');
 }
+
+/** In large windows, choose the columns and tile size that fill the card with this many photos. */
+function fitGrid() {
+    const grid = $('grid');
+    const { clientWidth: width, clientHeight: height } = grid;
+    if (!deck.length || !width || !height) return;
+    const gap = parseFloat(getComputedStyle(grid).columnGap);
+    let best = { area: 0 };
+    for (let columns = 1; columns <= deck.length; columns++) {
+        const rows = Math.ceil(deck.length / columns);
+        const across = (width - gap * (columns - 1)) / columns;
+        const down = (height - gap * (rows - 1)) / rows;
+        const tileWidth = Math.floor(Math.min(across, down * 1.3));  // Close to square, so little is cropped.
+        const tileHeight = Math.floor(Math.min(down, across * 1.3));
+        if (tileWidth * tileHeight > best.area) best = { area: tileWidth * tileHeight, columns, tileWidth, tileHeight };
+    }
+    grid.style.setProperty('--columns', best.columns);
+    grid.style.setProperty('--tile-width', `${best.tileWidth}px`);
+    grid.style.setProperty('--tile-height', `${best.tileHeight}px`);
+}
+new ResizeObserver(fitGrid).observe($('grid'));
 
 function createTile(item, position) {
     const media = thumbnail(item);

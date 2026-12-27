@@ -235,6 +235,32 @@ def test_edit_a_queued_batch(page):
     assert color("#rerollButton") == violet
 
 
+@pytest.mark.parametrize("width, height", [(1920, 1000), (2869, 1587), (3840, 2000)])
+def test_large_windows_are_filled(page, width, height):
+    size = {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False}
+    page.driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", size)
+    try:
+        page.month()
+        for count in ("20", "19", "7", "1"):
+            page.choose("#countSelect", count)
+            page.wait(lambda: len(page.names()) == int(count))
+            page.driver.execute_async_script("requestAnimationFrame(() => requestAnimationFrame(arguments[0]))")
+            panel, post, last, footer, scrolls = page.driver.execute_script("""
+                const bottom = css => document.querySelector(css).getBoundingClientRect().bottom;
+                const root = document.documentElement;
+                return [bottom('#createLayout > .panel'), bottom('#createPreview'), bottom('.grid li:last-child'),
+                    document.querySelector('#gridFooter').getBoundingClientRect().top,
+                    root.scrollHeight > innerHeight + 1 || root.scrollWidth > innerWidth];""")
+            assert height - 40 < panel <= height and abs(panel - post) < 2
+            assert last <= footer and not scrolls
+        page.choose("#countSelect", "20")
+        page.wait(lambda: len(page.names()) == 20)
+        page.click("#createPreview .arrow.forward")
+        assert page.driver.execute_script("return document.querySelector('#createPreview .frame').scrollLeft") == 0
+    finally:
+        page.driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+
+
 def test_calendar_and_large_view(page):
     page.go("calendar")
     page.wait(lambda: len(page.all("#daySamples .tile")) == 6)

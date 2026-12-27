@@ -26,6 +26,7 @@ Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are
 
 - Sets from longer periods are spread evenly, so one busy day doesn't take over
 - Rerolls prefer photos you haven't just seen, and skip photos already in the queue
+- Large screens are filled evenly, with bigger photos, preview and text
 - Your choices are remembered the next time you open Reroll
 
 ### Fixed
