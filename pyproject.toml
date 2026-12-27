@@ -7,7 +7,7 @@ name = "reroll"
 description = "Turn a messy folder of photos into Instagram carousels, one day at a time."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.11"
 dynamic = ["version", "dependencies"]
 

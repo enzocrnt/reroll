@@ -115,4 +115,4 @@ See the [changelog](CHANGELOG.md). To publish a version, update `reroll/__init__
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Icons and other work by others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
