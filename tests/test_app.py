@@ -83,3 +83,21 @@ def test_a_running_copy_is_recognised(tmp_path, monkeypatch):
     assert not app.open_running_copy(address)
     address.write_text("1")
     assert not app.open_running_copy(address)
+
+
+def test_other_websites_cannot_embed_or_load_the_app(batch):
+    for origin in ("cross-site", "same-site"):  # Another port on this computer counts as the same site.
+        assert request("/index.html", HTTP_SEC_FETCH_SITE=origin)[0] == 403
+        assert request("/media/1", HTTP_SEC_FETCH_SITE=origin)[0] == 403
+    assert request("/media/1", HTTP_ORIGIN="http://localhost:9999")[0] == 403
+    assert request("/reroll-is-running", HTTP_SEC_FETCH_SITE="none")[0] == 200
+
+
+def test_every_response_has_security_headers(batch):
+    pages = [request("/media/1"), request("/thumbnail/1"), request("/reroll-is-running"), request("/missing/page"),
+             request("/media/1", HTTP_HOST="evil.example")]
+    assert [status for status, _, _ in pages] == [200, 200, 200, 404, 403]
+    for _, headers, _ in pages:
+        headers = {name.lower(): value for name, value in headers.items()}
+        assert headers["x-frame-options"] == "DENY" and headers["x-content-type-options"] == "nosniff"
+        assert "frame-ancestors 'none'" in headers["content-security-policy"]

@@ -27,6 +27,15 @@ from reroll.studio import USER_ERRORS, Studio
 from reroll.thumbnails import LARGE, SMALL
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1"}
+SECURITY_HEADERS = {
+    # Only the app's own files may run, and no website may show the app inside a frame.
+    "Content-Security-Policy": "default-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; "
+    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
 
 studio = None
 
@@ -208,8 +217,16 @@ def allow_only_this_app():
     """Refuse other websites that try to reach the app through the user's browser."""
     host = urlsplit(f"//{bottle.request.get_header('Host', '')}")
     origin = bottle.request.get_header("Origin")
-    if host.hostname not in LOCAL_HOSTS or (origin and urlsplit(origin).netloc != host.netloc):
+    # Browsers leave Origin out when a page only links to, frames or embeds something, but still say where from.
+    from_elsewhere = bottle.request.get_header("Sec-Fetch-Site") in {"cross-site", "same-site"}
+    if host.hostname not in LOCAL_HOSTS or from_elsewhere or (origin and urlsplit(origin).netloc != host.netloc):
         raise bottle.HTTPResponse("Forbidden", 403)
+
+
+@bottle.hook("after_request")
+def add_security_headers():
+    for name, value in SECURITY_HEADERS.items():
+        bottle.response.set_header(name, value)
 
 
 @bottle.route("/reroll-is-running")
