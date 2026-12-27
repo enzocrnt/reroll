@@ -1,6 +1,7 @@
 # Local environment credentials and keys
 .env
 config.json
+reroll.log
 
 # Python bytecode and temporary caches
 __pycache__/
