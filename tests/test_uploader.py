@@ -3,6 +3,7 @@
 import http.server
 import json
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -53,7 +54,7 @@ def run(site, tmp_path):
     url, shared = site
     shared.clear()
 
-    def start(options="", files=2, caption="Jan. 1, 2024", shape=None):
+    def start(options="", files=2, caption="Jan. 1, 2024", shape=None, timeouts=QuickTimeouts):
         paths = []
         for number in range(files):
             path = tmp_path / f"{number:02d}_photo.jpg"
@@ -68,7 +69,7 @@ def run(site, tmp_path):
             shape=shape,
             url=url + options,
             headless=True,
-            timeouts=QuickTimeouts,
+            timeouts=timeouts,
         )
         return status, message, shared, bool(submitted)
 
@@ -96,7 +97,7 @@ def test_never_posts_in_the_wrong_shape(run):
 
 
 def test_closed_chrome_window_is_explained(run, capsys, monkeypatch):
-    def close_then_look(page):
+    def close_then_look(page, **options):
         page.driver.close()
         page.look_for("post_menu_item")
 
@@ -132,6 +133,14 @@ def test_continues_when_the_user_opens_the_form(run, login, monkeypatch, capsys)
 def test_logged_in_without_create_never_asks_for_login(run):
     status, message, shared, _ = run("?session&label=Mystery")
     assert (status, shared) == (FAILED, []) and "Create button" in message
+
+
+def test_late_2026_layout_posts_without_waiting(run, capsys):
+    start = time.monotonic()
+    status, _, shared, _ = run("?session&late2026", shape="portrait", timeouts=uploader.Timeouts)
+    assert (status, shared[0]["caption"].strip(), shared[0]["shape"]) == (POSTED, "Jan. 1, 2024", "4:5")
+    assert time.monotonic() - start < 20  # Shorter than any wait for a control that can't be found.
+    assert "Time taken: Opening Chrome" in capsys.readouterr().out
 
 
 def test_instagram_error_is_a_failure(run):

@@ -34,6 +34,7 @@ _DIALOG = "//div[@role='dialog']"
 SELECTORS = {
     "create": [
         "//*[@aria-label='New post' or @aria-label='Create']",
+        "//*[name()='svg' and @aria-label='Post'][not(ancestor::main or ancestor::article)]",  # Since late 2026.
         "//*[@aria-label='New Post' or @aria-label='Create new' or @aria-label='Create new post' or @aria-label='Create post']"
         " | //a[starts-with(@href, '/create/')]"
         " | //*[@role='link' or @role='button' or self::a or self::button][normalize-space()='Create']",
@@ -45,16 +46,14 @@ SELECTORS = {
         f"{_DIALOG}//*[contains(@aria-label, 'crop') or contains(@aria-label, 'Crop')]",
     ],
     "next": [
-        f"{_DIALOG}//*[@role='button' or self::button][normalize-space()='Next']",
+        f"{_DIALOG}//*[@role='button' or self::button][normalize-space()='Next']"
+        f" | {_DIALOG}//div[normalize-space(text())='Next']",
         "//div[contains(text(), 'Next')]",
     ],
-    "caption": [
-        "//div[@aria-label='Write a caption...' and @contenteditable='true']",
-        f"{_DIALOG}//*[@contenteditable='true']",
-    ],
+    "caption": [f"{_DIALOG}//*[@contenteditable='true']"],  # Its label changes, but it's the only text box.
     "share": [
-        f"{_DIALOG}//*[@role='button' or self::button][normalize-space()='Share']",
-        f"{_DIALOG}//div[normalize-space(text())='Share']",
+        f"{_DIALOG}//*[@role='button' or self::button][normalize-space()='Share']"
+        f" | {_DIALOG}//div[normalize-space(text())='Share']",
     ],
     "success": [
         "//*[contains(text(), 'has been shared')]",
@@ -114,10 +113,12 @@ def upload_carousel(
     submitted = False
     driver = None
     step = "Starting"
+    started = [("Starting", time.monotonic())]
 
     def progress(message):
         nonlocal step
         step = message
+        started.append((message, time.monotonic()))
         on_progress(message)
 
     try:
@@ -134,8 +135,9 @@ def upload_carousel(
 
         progress(f"Adding {len(paths)} file(s)")
         if create != "form":
+            opens_form = create.get_attribute("aria-label") == "Post"
             page.click(create)
-            page.open_post_form()
+            page.open_post_form(menu_after=5 if opens_form else 0)
         page.find("file_input", visible=False).send_keys("\n".join(os.path.abspath(path) for path in paths))
 
         progress("Preparing the post")
@@ -164,7 +166,10 @@ def upload_carousel(
             return FAILED, f"The Chrome window closed at “{step}”, so nothing was shared. Keep it open until Reroll says it's done."
         return FAILED, "Chrome closed or stopped responding before the post was shared."
     finally:
+        ends = [moment for _, moment in started[1:]] + [time.monotonic()]
+        steps = [f"{name} {end - start:.0f}s" for (name, start), end in zip(started, ends)][1:]
         if driver:
+            note(f"[Upload] Time taken: {', '.join(steps)}")
             try:
                 driver.quit()
             except Exception:
@@ -278,13 +283,17 @@ class _Page:
             self.driver.switch_to.window(tabs[-1])
             return None
 
-    def open_post_form(self):
-        """Some accounts get a menu after Create, and others go straight to the form."""
+    def open_post_form(self, menu_after=0):
+        """Some accounts get a menu after Create, and others go straight to the form.
+
+        `menu_after` is how long to wait for the form first, for when Create itself is named "Post".
+        """
+        start = time.monotonic()
 
         def next_control():
             if self.look_for("file_input", visible=False):
                 return "form"
-            return self.look_for("post_menu_item")
+            return self.look_for("post_menu_item") if time.monotonic() - start >= menu_after else None
 
         found = _poll(next_control, self.timeouts.element)
         if found is None:
