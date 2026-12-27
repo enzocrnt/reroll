@@ -4,7 +4,9 @@ Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are
 
 ## v3.1.0 - A New Look, a Post Preview & Longer Dumps
 
-*Not released yet*
+*Released 2026-12-27*
+
+**[Try the online demo](https://enzocrnt.github.io/reroll/demo/)** · **[Website](https://enzocrnt.github.io/reroll/)**
 
 ### Highlights
 
@@ -40,9 +42,20 @@ Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are
 - Removing a batch no longer risks deleting it permanently. Windows does that without asking when a path is too long or the Recycle Bin can't hold it, so Reroll now stops and explains
 - Photos no longer fail to load when the page changes while they're loading
 
+### Install or update
+
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). Posting also needs Google Chrome. Close Reroll first if it's open, then in PowerShell:
+
+```powershell
+python -m pip install --upgrade "reroll @ git+https://github.com/enzocrnt/reroll@v3.1.0"
+python -m reroll shortcut
+```
+
+For macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
+
 ### Known limits
 
-- Choosing a photo shape relies on Instagram's crop control. If Reroll can't find it, it stops before anything is shared
+- Real posts of 10 and 20 files worked, but only with the shape Instagram suggests. Choosing a photo shape was tested against a local stand-in, not yet with a real post. If Reroll can't find Instagram's crop control, it stops before anything is shared
 - Batches made with v3.0.0 keep the shape Instagram suggests until you choose one
 - Posting works with Instagram in English, and Instagram may restrict accounts that use automation
 
