@@ -34,6 +34,7 @@ Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are
 - Closing Reroll during a post now lets the post finish first
 - If Chrome's window closes during a post, Reroll says at which step
 - Logging in to Instagram can continue in a new tab
+- Reroll no longer waits for a login when you're already logged in. If it can't find Instagram's Create button, it asks you to click it, then does the rest
 - Removing a batch no longer risks deleting it permanently. Windows does that without asking when a path is too long or the Recycle Bin can't hold it, so Reroll now stops and explains
 - Photos no longer fail to load when the page changes while they're loading
 

@@ -32,7 +32,12 @@ SHAPES = {"square": "1:1", "portrait": "4:5", "landscape": "16:9", "original": "
 # XPath first; the others are only tried when it can't be found.
 _DIALOG = "//div[@role='dialog']"
 SELECTORS = {
-    "create": ["//*[@aria-label='New post' or @aria-label='Create']"],
+    "create": [
+        "//*[@aria-label='New post' or @aria-label='Create']",
+        "//*[@aria-label='New Post' or @aria-label='Create new' or @aria-label='Create new post' or @aria-label='Create post']"
+        " | //a[starts-with(@href, '/create/')]"
+        " | //*[@role='link' or @role='button' or self::a or self::button][normalize-space()='Create']",
+    ],
     "post_menu_item": ["//span[normalize-space()='Post']", "//span[contains(text(), 'Post')]"],
     "file_input": [f"{_DIALOG}//input[@type='file']", "//input[@type='file']"],
     "crop": [
@@ -72,6 +77,7 @@ class UploadError(Exception):
 class Timeouts:
     login_notice = 8
     login = 300
+    create = 8
     element = 20
     fallback = 3
     processing = 120
@@ -123,10 +129,13 @@ def upload_carousel(
         progress("Opening Instagram")
         driver.get(url)
         create = page.wait_for_login(progress)
+        if create is None:
+            create = page.wait_for_create(progress)
 
         progress(f"Adding {len(paths)} file(s)")
-        page.click(create)
-        page.open_post_form()
+        if create != "form":
+            page.click(create)
+            page.open_post_form()
         page.find("file_input", visible=False).send_keys("\n".join(os.path.abspath(path) for path in paths))
 
         progress("Preparing the post")
@@ -222,18 +231,46 @@ class _Page:
             self.driver.execute_script("arguments[0].click();", element)
 
     def wait_for_login(self, on_progress):
-        create = _poll(lambda: self.look_for("create"), self.timeouts.login_notice)
-        if create is None:
-            on_progress("Log in to Instagram in the Chrome window")
-            create = _poll(self._look_for_create_in_any_tab, self.timeouts.login)
-        if create is None:
+        """Return the Create button, or None when logged in but the button isn't there yet."""
+        create = _poll(lambda: self.look_for("create", fallbacks=True), self.timeouts.login_notice)
+        if create or self._logged_in():
+            return create
+        on_progress("Log in to Instagram in the Chrome window")
+        found = _poll(self._look_for_login_in_any_tab, self.timeouts.login)
+        if found is None:
             raise UploadError("Instagram wasn't logged in within 5 minutes. Try again when you're ready.")
-        return create
+        return None if found == "logged in" else found
 
-    def _look_for_create_in_any_tab(self):
+    def wait_for_create(self, on_progress):
+        """Return the Create button, or "form" once the user has opened the post form themselves."""
+
+        def create_or_form():
+            if self.look_for("file_input", visible=False):
+                return "form"
+            return self.look_for("create", fallbacks=True)
+
+        found = _poll(create_or_form, self.timeouts.create)
+        if found is None:
+            note(f"[Upload] Couldn't find Create. Icons on the page: {', '.join(self._icon_names()) or 'none'}")
+            on_progress("In the Chrome window, click Create, then Post. Reroll does the rest")
+            found = _poll(create_or_form, self.timeouts.login)
+        if found is None:
+            raise UploadError("Couldn't find Instagram's Create button, so nothing was shared. Its page may have changed.")
+        return found
+
+    def _logged_in(self):
+        return self.driver.get_cookie("sessionid") is not None
+
+    def _icon_names(self):
+        """Names of the page's icons, such as Home and Search. They never include people's names."""
+        return self.driver.execute_script(
+            "return [...new Set([...document.querySelectorAll('svg[aria-label]')].map(icon => icon.getAttribute('aria-label')))].slice(0, 40)"
+        )
+
+    def _look_for_login_in_any_tab(self):
         """Logging in can close the first tab and continue in another one."""
         try:
-            return self.look_for("create")
+            return self.look_for("create", fallbacks=True) or ("logged in" if self._logged_in() else None)
         except NoSuchWindowException:
             tabs = self.driver.window_handles
             if not tabs:

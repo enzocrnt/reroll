@@ -15,7 +15,8 @@ PAGE = (Path(__file__).parent / "fake_instagram.html").read_bytes()
 
 class QuickTimeouts:
     login_notice = 1
-    login = 1
+    login = 5
+    create = 1
     element = 3
     fallback = 1
     processing = 6
@@ -107,6 +108,30 @@ def test_closed_chrome_window_is_explained(run, capsys, monkeypatch):
 
 def test_works_when_create_opens_the_form_directly(run):
     assert run("?nomenu")[0] == POSTED
+
+
+@pytest.mark.parametrize("label", ["Create new post", "New Post"])
+def test_finds_create_under_another_name(run, label):
+    assert run(f"?session&label={label.replace(' ', '%20')}")[0] == POSTED
+
+
+@pytest.mark.parametrize("login", ["session", "logsin"])
+def test_continues_when_the_user_opens_the_form(run, login, monkeypatch, capsys):
+    steps = []
+    find_create = uploader._Page.wait_for_create
+    monkeypatch.setattr(
+        uploader._Page,
+        "wait_for_create",
+        lambda page, progress: find_create(page, lambda text: (steps.append(text), progress(text))),
+    )
+    status, _, shared, _ = run(f"?{login}&label=Mystery&userclicks", files=3)
+    assert status == POSTED and len(shared[0]["files"]) == 3
+    assert "click Create" in steps[0] and "Icons on the page: Mystery" in capsys.readouterr().out
+
+
+def test_logged_in_without_create_never_asks_for_login(run):
+    status, message, shared, _ = run("?session&label=Mystery")
+    assert (status, shared) == (FAILED, []) and "Create button" in message
 
 
 def test_instagram_error_is_a_failure(run):

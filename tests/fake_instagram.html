@@ -19,6 +19,10 @@ const button = (label, action) => {
 };
 const later = action => setTimeout(action, 200);
 if (options.has('loggedout')) document.getElementById('create').remove();
+if (options.has('session')) document.cookie = 'sessionid=test';
+if (options.has('label')) document.getElementById('create').setAttribute('aria-label', options.get('label'));
+if (options.has('userclicks')) setTimeout(openForm, 4000);  // Stands in for the user opening the form.
+if (options.has('logsin')) setTimeout(() => { document.cookie = 'sessionid=test'; }, 1500);
 
 function openForm() {
     show('<input type="file" multiple style="display:none">');
