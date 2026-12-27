@@ -1,5 +1,7 @@
 /* Stands in for Reroll's Python side, so the real interface can run in a browser.
-   Sample photos only: nothing is uploaded, saved or sent anywhere. */
+   Sample photos only: nothing is uploaded or sent anywhere. Display choices stay in this tab's session
+   storage, and site/privacy.html describes them. Update that page if this changes. */
+try { localStorage.removeItem('reroll-demo'); } catch { /* Storage is off. */ }  // Left by older versions.
 const demoData = fetch('data.json').then(response => response.json());
 const demoBatches = [];
 const demoPosts = [];
@@ -79,14 +81,14 @@ const demoActions = {
         const { version, media } = await demoData;
         const scan = { running: false, checked: media.length, error: '', completed: 1, finishedAt: new Date().toISOString() };
         let preferences = {};
-        try { preferences = JSON.parse(localStorage.getItem('reroll-demo')) || {}; } catch { /* Storage is off. */ }
+        try { preferences = JSON.parse(sessionStorage.getItem('reroll-demo')) || {}; } catch { /* Storage is off. */ }
         return {
             version, scan, preferences, demo: true, canPost: true, configured: true, source: '', destination: '',
             sourceConnected: true, destinationConnected: true, heicSupported: true, maxBatchSize: 20,
         };
     },
     async save_preferences(preferences) {
-        try { localStorage.setItem('reroll-demo', JSON.stringify(preferences)); } catch { /* Storage is off. */ }
+        try { sessionStorage.setItem('reroll-demo', JSON.stringify(preferences)); } catch { /* Storage is off. */ }
     },
     async get_activity() { return demoActivity; },
     async get_scan_status() { return (await demoActions.get_state()).scan; },
