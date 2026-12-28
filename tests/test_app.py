@@ -94,7 +94,8 @@ def test_other_websites_cannot_embed_or_load_the_app(batch):
 
 
 def test_every_response_has_security_headers(batch):
-    pages = [request("/media/1"), request("/thumbnail/1"), request("/reroll-is-running"), request("/missing/page"),
+    number = next(item["id"] for item in app.studio.pick(None, include_queued=True) if item["kind"] == "photo")
+    pages = [request("/media/1"), request(f"/thumbnail/{number}"), request("/reroll-is-running"), request("/missing/page"),
              request("/media/1", HTTP_HOST="evil.example")]
     assert [status for status, _, _ in pages] == [200, 200, 200, 404, 403]
     for _, headers, _ in pages:
