@@ -1,6 +1,7 @@
 /* The Instagram-style carousel, and the large view of one photo. */
 
 import { $, SHAPES, app, el, fileUrl, icon } from './common.js';
+import { crossfadeSlide, growFromPress } from './motion.js';
 import { place, shapeRatio, sizeOf } from './crop.js';
 
 const username = () => app.preferences.username || 'your_account';
@@ -133,13 +134,16 @@ export function createPreview(container, onShape = null, onAdjust = null) {
         /** Show a set. The current photo stays in view if it's still in the set. */
         show(newItems, text, newShape, { restart = false } = {}) {
             const current = identity(items[at]);
+            const was = at;
             const unchanged = newItems.length === items.length && newItems.every((item, index) => identity(item) === identity(items[index]));
             items = [...newItems];  // A copy, because the caller reorders its own list.
             container.classList.toggle('empty-preview', !items.length);
             if (!unchanged) {
                 const kept = items.findIndex(item => identity(item) === current);
                 at = restart ? 0 : Math.max(0, kept >= 0 ? kept : Math.min(at, items.length - 1));
+                const leaving = kept < 0 || restart ? slides.children[was] : null;
                 slides.replaceChildren(...items.map(() => el('div', { className: 'slide' })));
+                crossfadeSlide(frame, slides, leaving);
             } else if (restart) at = 0;
             render();
             owner.textContent = username();
@@ -170,6 +174,7 @@ export function openViewer(items, position, onMove = null, ratio = 1) {
     viewedRatio = ratio;
     $('viewerMove').hidden = !onMove;
     showLarge(position);
+    growFromPress($('viewerMedia'));
     $('viewer').showModal();
 }
 
@@ -202,7 +207,8 @@ $('viewerForward').addEventListener('click', () => showLarge(viewedAt + 1));
 $('viewerEarlier').addEventListener('click', () => moveLarge(-1));
 $('viewerLater').addEventListener('click', () => moveLarge(1));
 $('viewerClose').addEventListener('click', () => $('viewer').close());
-$('viewer').addEventListener('close', () => $('viewerMedia').replaceChildren());
+// The photo stays until the view has faded out.
+$('viewer').addEventListener('close', () => setTimeout(() => { if (!$('viewer').open) $('viewerMedia').replaceChildren(); }, 200));
 $('viewer').addEventListener('keydown', event => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (step && event.target.tagName !== 'VIDEO') showLarge(viewedAt + step);

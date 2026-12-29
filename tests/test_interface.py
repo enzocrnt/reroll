@@ -61,7 +61,7 @@ class Page:
         self.click(f"[data-go={name}]")
 
     def names(self):
-        return self.driver.execute_script("return [...document.querySelectorAll('.grid .tile')].map(tile => tile.title)")
+        return self.driver.execute_script("return [...document.querySelectorAll('.grid .tile:not(.ghost)')].map(tile => tile.title)")
 
     def previewed(self, where="create"):
         return self.driver.execute_script(
@@ -114,6 +114,29 @@ def test_locking_keeps_a_photo_and_never_moves_the_preview(page):
         page.reroll()
         assert page.names()[2] == kept
     assert page.one(".grid li:nth-child(3) .tile").get_attribute("aria-pressed") == "true"
+
+
+def test_animations_leave_nothing_behind_and_can_be_turned_off(page):
+    moving = "return document.querySelectorAll('.ghost, .leaving, .flying').length"
+    page.click(".grid li:nth-child(2) .tile")
+    locked = page.names()[1]
+    for _ in range(3):  # Each reroll interrupts the last.
+        page.click("#rerollButton")
+    page.wait(lambda: page.driver.execute_script(moving) == 0)
+    assert len(page.names()) == 20 and page.names()[1] == locked
+
+    page.go("settings")
+    page.click("[data-animations=off]")
+    page.driver.refresh()
+    page.wait(lambda: len(page.names()) == 20)
+    page.driver.execute_script("""window.moved = 0;
+        new MutationObserver(() => { moved += document.querySelectorAll('.ghost, .leaving, .flying').length; })
+            .observe(document.body, { childList: true, subtree: true });""")
+    page.reroll()
+    page.save()
+    assert page.driver.execute_script("return [moved, document.getAnimations().length]") == [0, 0]
+    page.go("settings")
+    assert page.one("[data-animations=off]").get_attribute("aria-pressed") == "true"
 
 
 def test_undo_restores_photos_order_and_locks(page):

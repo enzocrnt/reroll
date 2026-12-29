@@ -1,0 +1,78 @@
+/* Reroll's motion, on top of style.css. The moving parts that need JavaScript are in motion.js. */
+:root { --ease-in-out: cubic-bezier(.77, 0, .175, 1); }
+
+/* Pressing and pointing */
+.button, .segment, nav button, .day, .choice, .batch, .cover .tile { transition: transform .16s var(--ease-out), background-color .12s ease, border-color .12s ease, color .12s ease, outline-color .12s ease; }
+.tile, .arrow, .plain { transition: transform .16s var(--ease-out); }
+.grid .tile:active, .cover:active .tile, .choice:active:not(:disabled), .arrow:active, .plain:active { transform: scale(.97); }
+.calendar .day:active:not(:disabled) { transform: scale(.97); }
+.enlarge-tile { z-index: 2; transform: scale(.9); transition: opacity .14s ease, transform .16s var(--ease-out); }
+li:hover .enlarge-tile, .enlarge-tile:focus-visible { transform: none; }
+@media (hover: none) { .enlarge-tile { transform: none; } }
+
+/* The sliding highlight */
+.segments, nav { position: relative; }
+.segment, nav button { position: relative; isolation: isolate; }
+.segment[aria-pressed="true"], nav button[aria-current], nav button[aria-current]:hover { background: none; }
+.segment[aria-pressed="true"]::before, nav button[aria-current]::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--selected); }
+nav button[aria-current]::before { background: var(--raised); }
+
+/* Rerolling */
+.grid li.stage { perspective: 900px; }
+.stage > .tile { backface-visibility: hidden; }
+.tile.ghost { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; pointer-events: none; }
+.flying { position: fixed; z-index: 20; border-radius: 8px; object-fit: cover; pointer-events: none; }
+
+/* Previews and lists */
+.slides { transition: transform .28s var(--ease-out); }
+.slide.leaving { position: absolute; inset: 0; pointer-events: none; }
+.dots i { transition: background-color .15s ease, opacity .15s ease; }
+#queueList { position: relative; }
+.calendar .day img, #daySamples .tile { transition: opacity .2s ease; }
+@starting-style { .calendar .day img, #daySamples .tile { opacity: 0; } }
+
+/* Dialogs */
+dialog { opacity: 0; transform: scale(.96); transition: opacity .16s var(--ease-out), transform .16s var(--ease-out), overlay .16s allow-discrete, display .16s allow-discrete; }
+dialog::backdrop { opacity: 0; transition: opacity .16s var(--ease-out), overlay .16s allow-discrete, display .16s allow-discrete; }
+dialog[open] { opacity: 1; transform: none; transition-duration: .24s; }
+dialog[open]::backdrop { opacity: 1; transition-duration: .24s; }
+@starting-style {
+    dialog[open] { opacity: 0; transform: scale(.96); }
+    dialog[open]::backdrop { opacity: 0; }
+}
+.viewer, .viewer[open] { transform: none; }
+#viewerMedia { transform: scale(.94); transition: transform .16s var(--ease-out); }
+.viewer[open] #viewerMedia { transform: none; transition-duration: .28s; }
+@starting-style {
+    .viewer[open] { transform: none; }
+    .viewer[open] #viewerMedia { transform: scale(.94); }
+}
+
+/* Messages leave the way they came */
+.toast { transform: translate(-50%, calc(100% + 24px)); transition: opacity .2s ease, transform .2s ease; }
+.toast.visible { transition-duration: .3s; }
+.popup { transition: opacity .24s var(--ease-out), transform .24s var(--ease-out), display .24s allow-discrete; }
+.popup[hidden] { opacity: 0; transform: translateY(16px); transition-duration: .16s; }
+@starting-style { .popup:not([hidden]) { opacity: 0; transform: translateY(16px); } }
+.banner { transition: opacity .24s var(--ease-out), transform .24s var(--ease-out); }
+@starting-style { .banner { opacity: 0; transform: translateY(-8px); } }
+.uploading .icon { animation: sending 1.1s ease-in-out infinite alternate; }
+@keyframes sending { from { transform: translate(-1px, 1px); } to { transform: translate(2px, -2px); } }
+
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+
+/* Fades stay, movement goes. */
+@media (prefers-reduced-motion: reduce) {
+    .button, .segment, nav button, .tile, .day, .choice, .arrow, .plain, .enlarge-tile, .cover .tile, #viewerMedia, .slides { transition: background-color .12s ease, opacity .14s ease; }
+    .grid .tile:active, .cover:active .tile, .choice:active:not(:disabled), .arrow:active, .plain:active, .calendar .day:active:not(:disabled), .enlarge-tile { transform: none; }
+    dialog, #viewerMedia, .popup[hidden] { transform: none; }
+    .toast { transform: translate(-50%, 0); }
+    .uploading .icon { animation: none; }
+    @starting-style {
+        dialog[open], .viewer[open] #viewerMedia, .popup:not([hidden]), .banner { transform: none; }
+    }
+}
+
+/* Turned off in Settings */
+:root[data-motion="off"] :is(*, ::before, ::after), :root[data-motion="off"] ::backdrop { transition: none !important; animation: none !important; }
+:root[data-motion="off"] .batch.new { outline: 2px solid var(--purple); }

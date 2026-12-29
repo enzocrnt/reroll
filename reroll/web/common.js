@@ -1,5 +1,7 @@
 /* Shared helpers: talking to Python, messages, dates and media addresses. */
 
+import { animatePage } from './motion.js';
+
 export const $ = id => document.getElementById(id);
 
 export const app = {
@@ -104,7 +106,7 @@ export function thumbnail(item, alt = '') {
     const video = item.kind === 'video';
     const media = video
         ? el('video', { muted: true, loop: true, playsInline: true, preload: 'metadata', src: fileUrl('media', item) })
-        : el('img', { alt, draggable: false, src: fileUrl('thumbnail', item) });
+        : el('img', { alt, draggable: false, decoding: 'sync', src: fileUrl('thumbnail', item) });
     media.addEventListener('error', () =>
         media.replaceWith(el('span', { className: 'unavailable' }, `No preview: ${item.name}`)));
     return media;
@@ -126,6 +128,7 @@ let currentPage = '';
 
 export async function showPage(name, ...details) {
     if (currentPage && await pages[currentPage].leave?.(name) === false) return false;
+    const from = currentPage;
     currentPage = name;
     for (const page of document.querySelectorAll('[data-page]')) page.hidden = page.dataset.page !== name;
     for (const button of document.querySelectorAll('[data-go]')) {
@@ -133,6 +136,7 @@ export async function showPage(name, ...details) {
         else button.removeAttribute('aria-current');
     }
     window.scrollTo(0, 0);
+    if (from && from !== name) animatePage(document.querySelector(`[data-page="${name}"]`));
     await pages[name].enter?.(...details);
     return true;
 }

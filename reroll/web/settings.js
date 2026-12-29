@@ -2,6 +2,7 @@
 
 import { $, app, call, closeOnOutsideClick, el, fileUrl, files, handle, on, pages, remember, toast } from './common.js';
 import { openOptions } from './create.js';
+import { changeTheme } from './motion.js';
 
 let reload;             // Starts the app again after the folders or clocks change.
 
@@ -15,6 +16,14 @@ export function applyTheme() {
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
     for (const button of document.querySelectorAll('[data-theme-choice]')) {
         button.setAttribute('aria-pressed', button.dataset.themeChoice === theme);
+    }
+}
+
+export function applyAnimations() {
+    const chosen = app.preferences.animations === false ? 'off' : 'on';
+    document.documentElement.dataset.motion = chosen;
+    for (const button of document.querySelectorAll('[data-animations]')) {
+        button.setAttribute('aria-pressed', button.dataset.animations === chosen);
     }
 }
 
@@ -164,7 +173,14 @@ export function startSettings(reloadApp, rescan) {
     for (const button of document.querySelectorAll('[data-theme-choice]')) {
         button.addEventListener('click', handle(async () => {
             const saving = remember({ theme: button.dataset.themeChoice });
-            applyTheme();
+            changeTheme(applyTheme);
+            await saving;
+        }));
+    }
+    for (const button of document.querySelectorAll('[data-animations]')) {
+        button.addEventListener('click', handle(async () => {
+            const saving = remember({ animations: button.dataset.animations === 'on' });
+            applyAnimations();
             await saving;
         }));
     }
