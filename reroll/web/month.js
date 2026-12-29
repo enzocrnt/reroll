@@ -4,7 +4,7 @@ import { MONTHS, app, el, files, fillSelect, icon, pad } from './common.js';
 
 /**
  * Draw a month inside `container`. `month` is "2026-11".
- * `page` is for the Calendar page: a large title, and check marks on days that were posted from.
+ * `page` is for the Calendar page: a large title, and a Posted mark on days that were posted from.
  * `stateOf(day)` returns "selected", "between" or "" and `onDay(day)` runs when a day is chosen.
  */
 export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = false, page = false }) {
@@ -33,10 +33,11 @@ export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = 
         const cell = el('button', {
             type: 'button', className: `day ${count ? 'has-files' : ''} ${stateOf(day)}`, disabled: !count && !anyDay,
             'data-day': day, 'aria-pressed': stateOf(day) !== '',
-            'aria-label': `${MONTHS[number - 1]} ${index + 1}, ${count ? files(count) : 'no files'}${done ? ', already posted from' : ''}`,
+            'aria-label': `${MONTHS[number - 1]} ${index + 1}, ${count ? files(count) : 'no files'}${done ? ', posted' : ''}`,
             onclick: () => onDay(day),
         }, el('span', { className: 'number' }, String(index + 1)), ' ',
-        el('span', { className: 'count' }, ...(done ? [icon('check')] : []), count ? count.toLocaleString() : ''));
+        el('span', { className: 'count' }, count ? count.toLocaleString() : ''));
+        if (done) cell.append(el('span', { className: 'posted-mark' }, icon('check'), el('span', {}, 'Posted')));
         return cell;
     });
     if (cells.length) cells[0].style.gridColumnStart = blanks + 1;

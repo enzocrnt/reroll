@@ -268,6 +268,30 @@ def test_large_windows_are_filled(page, width, height):
         page.driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
 
 
+def test_username_replaces_the_placeholder(page):
+    names = "return [...document.querySelectorAll('#createPreview b')].map(b => b.textContent.trim())"
+    assert page.driver.execute_script(names) == ["your_account", "your_account"]
+    page.go("settings")
+    page.one("#usernameInput").send_keys("@my name_1")
+    assert page.one("#usernameInput").get_attribute("value") == "myname_1"
+    page.wait(lambda: "myname_1" in page.driver.execute_script("return sessionStorage.getItem('reroll-demo') || ''"))
+    page.driver.refresh()
+    page.wait(lambda: page.driver.execute_script(names) == ["myname_1", "myname_1"])
+
+
+def test_calendar_marks_days_that_were_posted(page):
+    page.save()
+    page.go("calendar")
+    page.wait(lambda: page.all("#calendarMonth .day.selected"))
+    assert not page.all(".posted-mark")
+    page.driver.execute_async_script("""
+        const done = arguments[0];
+        eel.get_batches()().then(r => eel.mark_posted(r.data[0].key)()).then(done)""")
+    page.go("create")
+    page.go("calendar")
+    page.wait(lambda: [mark.text for mark in page.all(".posted-mark")] == ["Posted"])
+
+
 def test_calendar_and_large_view(page):
     page.go("calendar")
     page.wait(lambda: len(page.all("#daySamples .tile")) == 9)

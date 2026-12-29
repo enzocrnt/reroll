@@ -108,7 +108,7 @@
                         <button class="button primary" id="queueCreate" type="button"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>Create a set</button>
                     </div>
                 </div>
-                <div class="post side" id="queuePreview"></div>
+                <div class="preview-column"><div class="post side" id="queuePreview"></div></div>
             </div>
         </section>
 
@@ -122,24 +122,24 @@
                     <div class="covers" id="postedGrid"></div>
                     <p class="empty" id="postedMessage">Batches you post will appear here.</p>
                 </div>
-                <div class="post side" id="postedSide">
+                <div class="preview-column"><div class="post side" id="postedSide">
                     <div id="postedPreview"></div>
                     <p class="muted small" id="postedInfo"></p>
                     <button class="button" id="postedFolder" type="button"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Open folder</button>
-                </div>
+                </div></div>
             </div>
         </section>
 
         <section class="page" data-page="calendar" aria-label="Calendar" hidden>
             <div class="two" id="calendarLayout">
                 <div class="calendar" id="calendarMonth"></div>
-                <div class="side" id="calendarDay" aria-live="polite">
+                <div class="preview-column"><div class="side" id="calendarDay" aria-live="polite">
                     <h2 id="dayTitle"></h2>
                     <p class="muted small" id="dayInfo"></p>
                     <div class="samples" id="daySamples"></div>
                     <button class="button primary" id="createFromDay" type="button">Create from this day</button>
                     <button class="button" id="wholeMonth" type="button"></button>
-                </div>
+                </div></div>
             </div>
             <p class="empty" id="calendarMessage" hidden>Your days with photos will appear here after the first scan.</p>
         </section>
@@ -160,6 +160,10 @@
                 <button class="button" id="rescanButton" type="button">Rescan</button>
             </div>
             <h3>Preferences</h3>
+            <div class="setting">
+                <div><h4><label for="usernameInput">Instagram username</label></h4><p class="muted small" id="usernameHelp">Shown in the post previews. It doesn't change which account you post from.</p></div>
+                <input id="usernameInput" type="text" maxlength="31" placeholder="your_account" aria-describedby="usernameHelp" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
             <div class="setting">
                 <div><h4>Theme</h4><p class="muted small">Follow your computer, or choose one.</p></div>
                 <div class="segments" role="group" aria-label="Theme"><button class="segment" type="button" data-theme-choice="system">System</button><button class="segment" type="button" data-theme-choice="light">Light</button><button class="segment" type="button" data-theme-choice="dark">Dark</button></div>

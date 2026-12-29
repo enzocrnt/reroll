@@ -1,8 +1,10 @@
 /* The Instagram-style carousel, and the large view of one photo. */
 
-import { $, SHAPES, el, fileUrl, icon } from './common.js';
+import { $, SHAPES, app, el, fileUrl, icon } from './common.js';
 
 const LIMITS = [0.8, 1.91];  // The tallest and widest shapes Instagram shows.
+
+const username = () => app.preferences.username || 'your_account';
 
 export function largeMedia(item, playing) {
     if (item.kind === 'video') {
@@ -36,6 +38,7 @@ export function createPreview(container, onShape = null) {
     const frame = el('div', { className: 'frame', tabIndex: 0, role: 'group', 'aria-label': 'Post preview. Use the left and right arrow keys.' },
         slides, counter, back, forward, enlarge);
     const dots = el('div', { className: 'dots', 'aria-hidden': 'true' });
+    const owner = el('b');
     const words = el('p', { className: 'post-caption' });
     const buttons = SHAPES.map(([id, name]) =>
         el('button', { type: 'button', className: 'segment', 'aria-pressed': 'false', onclick: () => onShape(id) }, name));
@@ -44,7 +47,7 @@ export function createPreview(container, onShape = null) {
     shapes.hidden = !onShape;
 
     container.replaceChildren(
-        el('div', { className: 'post-header' }, icon('user'), el('b', {}, 'your_account')),
+        el('div', { className: 'post-header' }, icon('user'), owner),
         frame, dots,
         el('div', { className: 'post-icons', 'aria-hidden': 'true' }, icon('heart'), icon('comment'), icon('send'), icon('bookmark')),
         words, shapes);
@@ -124,12 +127,13 @@ export function createPreview(container, onShape = null) {
                 slides.replaceChildren(...items.map(() => el('div', { className: 'slide' })));
             } else if (restart) at = 0;
             render();
+            owner.textContent = username();
             this.caption(text);
             shape = newShape;
             applyShape();
         },
         caption(text) {
-            words.replaceChildren(el('b', {}, 'your_account '), ...captionNodes(text));
+            words.replaceChildren(el('b', {}, `${username()} `), ...captionNodes(text));
         },
         pause() { slides.querySelectorAll('video').forEach(video => video.pause()); },
     };

@@ -28,7 +28,20 @@ export function renderSettings() {
     $('rescanButton').disabled = !state.configured || !state.sourceConnected || scan.running;
     $('libraryText').textContent = $('scanStatus').textContent + (scan.finishedAt && !scan.running
         ? `. Last checked ${new Date(scan.finishedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : '');
+    if (document.activeElement !== $('usernameInput')) $('usernameInput').value = app.preferences.username || '';
     $('versionText').textContent = `Version ${state.version}, free and open source.`;
+}
+
+let usernameTimer = null;
+
+/** Keep only what Instagram allows in a username, and save shortly after typing stops. */
+function changeUsername() {
+    const input = $('usernameInput');
+    const username = input.value.replace(/[^A-Za-z0-9._]/g, '').slice(0, 30);
+    if (input.value !== username) input.value = username;
+    app.preferences.username = username;
+    clearTimeout(usernameTimer);
+    usernameTimer = setTimeout(handle(() => remember({ username })), 400);
 }
 
 async function openActivity() {
@@ -155,6 +168,7 @@ export function startSettings(reloadApp, rescan) {
             await saving;
         }));
     }
+    on('usernameInput', 'input', changeUsername);
     for (const button of document.querySelectorAll('[data-change-folders]')) button.addEventListener('click', openFolders);
     on('foldersCancel', 'click', () => $('foldersDialog').close());
     $('foldersDialog').addEventListener('cancel', event => { if (!app.state.configured) event.preventDefault(); });
