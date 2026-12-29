@@ -62,10 +62,6 @@ class Page:
     def names(self):
         return self.driver.execute_script("return [...document.querySelectorAll('.grid .tile')].map(tile => tile.title)")
 
-    def settled(self):
-        """New photos are placed once their shapes are known."""
-        return not self.all(".grid.measuring")
-
     def previewed(self, where="create"):
         return self.driver.execute_script(
             f"return document.querySelector('#{where}Preview .slide:not([inert]) img')?.alt")
@@ -77,7 +73,7 @@ class Page:
     def reroll(self):
         before = self.names()
         self.click("#rerollButton")
-        self.wait(lambda: self.names() != before and self.settled())
+        self.wait(lambda: self.names() != before)
 
     def choose(self, css, value):
         self.driver.execute_script(
@@ -103,7 +99,7 @@ def page(browser):
     browser.get_log("browser")
     browser.refresh()
     page = Page(browser)
-    page.wait(lambda: len(page.names()) == 20 and page.settled())
+    page.wait(lambda: len(page.names()) == 20)
     yield page
     problems = [entry["message"] for entry in browser.get_log("browser") if entry["level"] == "SEVERE"]
     assert not problems, problems
@@ -247,20 +243,20 @@ def test_large_windows_are_filled(page, width, height):
         page.month()
         for count in ("20", "19", "7", "1"):
             page.choose("#countSelect", count)
-            page.wait(lambda: len(page.names()) == int(count) and page.settled())
+            page.wait(lambda: len(page.names()) == int(count))
             page.driver.execute_async_script("requestAnimationFrame(() => requestAnimationFrame(arguments[0]))")
             deck, off_center, top, last, footer, wrong, scrolls = page.driver.execute_script("""
                 const box = css => document.querySelector(css).getBoundingClientRect();
                 const middle = css => (box(css).top + box(css).bottom) / 2;
                 const tiles = [...document.querySelectorAll('.grid li')];
                 const root = document.documentElement;
-                const cropped = tiles.filter(li => {
-                    const image = li.querySelector('img');
-                    return image && Math.abs(image.clientWidth / image.clientHeight / (image.naturalWidth / image.naturalHeight) - 1) > .03;
+                const uneven = tiles.filter(li => {
+                    const { width, height } = li.getBoundingClientRect();
+                    return Math.abs(width - box('.grid li').width) > 1 || Math.abs(width - height) > 1;
                 });
-                return [box('#createLayout').bottom, Math.abs(middle('#createPreview') - middle('#createLayout')),
+                return [box('#createLayout').bottom, Math.abs((box('#createPreview .post-header').top + box('#createPreview .shapes').bottom) / 2 - middle('.deck')) + Math.abs(box('#createPreview').height - box('.deck').height),
                     Math.min(...tiles.map(li => li.getBoundingClientRect().top)) - box('.grid').top,
-                    Math.max(...tiles.map(li => li.getBoundingClientRect().bottom)), box('#gridFooter').top, cropped.length,
+                    Math.max(...tiles.map(li => li.getBoundingClientRect().bottom)), box('#gridFooter').top, uneven.length,
                     root.scrollHeight > innerHeight + 1 || root.scrollWidth > innerWidth];""")
             assert height - 40 < deck <= height and off_center < 2 and not wrong
             assert top > -1 and last <= footer and not scrolls
