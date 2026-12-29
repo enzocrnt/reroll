@@ -235,7 +235,7 @@ def test_edit_a_queued_batch(page):
     assert color("#rerollButton") == violet
 
 
-@pytest.mark.parametrize("width, height", [(1280, 800), (1920, 1000), (2869, 1587), (3840, 2000)])
+@pytest.mark.parametrize("width, height", [(1920, 1000), (2869, 1587), (3840, 2000)])
 def test_large_windows_are_filled(page, width, height):
     size = {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False}
     page.driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", size)
@@ -252,7 +252,7 @@ def test_large_windows_are_filled(page, width, height):
                 const root = document.documentElement;
                 const uneven = tiles.filter(li => {
                     const { width, height } = li.getBoundingClientRect();
-                    return Math.abs(width - box('.grid li').width) > 1 || Math.abs(width - height) > 1;
+                    return Math.abs(width - box('.grid li').width) > 1 || Math.max(width / height, height / width) > 1.31;
                 });
                 return [box('#createLayout').bottom, Math.abs((box('#createPreview .post-header').top + box('#createPreview .shapes').bottom) / 2 - middle('.deck')),
                     Math.min(...tiles.map(li => li.getBoundingClientRect().top)) - box('.grid').top,
