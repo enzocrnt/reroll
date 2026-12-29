@@ -4,9 +4,10 @@ import { MONTHS, app, el, files, fillSelect, icon, pad } from './common.js';
 
 /**
  * Draw a month inside `container`. `month` is "2026-11".
+ * `page` is for the Calendar page: a large title, and check marks on days that were posted from.
  * `stateOf(day)` returns "selected", "between" or "" and `onDay(day)` runs when a day is chosen.
  */
-export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = false, posted = false }) {
+export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = false, page = false }) {
     const days = Object.keys(app.calendar);
     const [year, number] = month.split('-').map(Number);
     const months = [...new Set(days.map(day => day.slice(0, 7)))];
@@ -28,21 +29,23 @@ export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = 
     const cells = Array.from({ length: total }, (_, index) => {
         const day = `${month}-${pad(index + 1)}`;
         const count = app.calendar[day] || 0;
-        const done = posted && app.postedDays.has(day);
+        const done = page && app.postedDays.has(day);
         const cell = el('button', {
             type: 'button', className: `day ${count ? 'has-files' : ''} ${stateOf(day)}`, disabled: !count && !anyDay,
             'data-day': day, 'aria-pressed': stateOf(day) !== '',
             'aria-label': `${MONTHS[number - 1]} ${index + 1}, ${count ? files(count) : 'no files'}${done ? ', already posted from' : ''}`,
             onclick: () => onDay(day),
-        }, el('span', { className: 'number' }, String(index + 1)), ' ', el('span', { className: 'count' }, count ? count.toLocaleString() : ''));
-        if (done) cell.append(icon('check'));
+        }, el('span', { className: 'number' }, String(index + 1)), ' ',
+        el('span', { className: 'count' }, ...(done ? [icon('check')] : []), count ? count.toLocaleString() : ''));
         return cell;
     });
     if (cells.length) cells[0].style.gridColumnStart = blanks + 1;
 
+    const back = arrow(-1, 'Previous month with photos', 'left');
+    const forward = arrow(1, 'Next month with photos', 'right');
     container.replaceChildren(
-        el('div', { className: 'month-header' }, arrow(-1, 'Previous month with photos', 'left'), monthSelect, yearSelect,
-            arrow(1, 'Next month with photos', 'right')),
+        page ? el('div', { className: 'page-head' }, monthSelect, yearSelect, el('span', { className: 'turn' }, back, forward))
+            : el('div', { className: 'month-header' }, back, monthSelect, yearSelect, forward),
         el('div', { className: 'month' }, ...['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
             .map(name => el('span', { className: 'weekday muted' }, name)), ...cells));
 }

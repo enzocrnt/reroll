@@ -204,7 +204,7 @@ def test_edit_a_queued_batch(page):
     page.click("#viewQueue")
     page.wait(page.queue_is_open)
     page.one("#caption").send_keys(" mine")
-    edit = "//section[@data-page='queue']//button[normalize-space()='Edit']"
+    edit = "//section[@data-page='queue']//button[normalize-space()='Edit photos']"
     page.driver.find_element(By.XPATH, edit).click()
     page.wait(page.one("#editBanner").is_displayed)
     original = page.names()
@@ -263,7 +263,8 @@ def test_large_windows_are_filled(page, width, height):
 
 def test_calendar_and_large_view(page):
     page.go("calendar")
-    page.wait(lambda: len(page.all("#daySamples .tile")) == 6)
+    page.wait(lambda: len(page.all("#daySamples .tile")) == 9)
+    page.wait(lambda: len(page.all("#calendarMonth .day img")) == len(page.all("#calendarMonth .has-files")))
     page.click("#wholeMonth")
     page.wait(lambda: page.one("#periodLabel").text == "July 2024")
     ActionChains(page.driver).move_to_element(page.one(".grid li:nth-child(4)")).perform()
@@ -296,7 +297,7 @@ def test_text_is_readable_in_both_themes(page):
     for theme in ("dark", "light"):
         page.go("settings")
         page.click(f"[data-theme-choice={theme}]")
-        for name in ("settings", "create", "queue", "calendar"):
+        for name in ("settings", "create", "queue", "posted", "calendar"):
             page.go(name)
             page.wait(page.one(f"[data-page={name}]").is_displayed)
             assert page.driver.execute_script(LOW_CONTRAST) == [], (theme, name)

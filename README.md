@@ -56,7 +56,7 @@ Posting also needs Google Chrome.
 1. Double-click the Reroll icon, or run `python -m reroll`.
 2. Choose your **source folder** (your photos) and **destination folder** (where copies for posting go).
 3. Pick a day or a longer period, reroll, and save the batch to the queue.
-4. In **Queue**, write the caption and select **Post**. Keep the Chrome window open until it finishes. The first time, log in to Instagram in the Chrome window that opens. The app never sees your password.
+4. In **Queue**, write the caption and select **Post to Instagram**. Keep the Chrome window open until it finishes. The first time, log in to Instagram in the Chrome window that opens. The app never sees your password.
 
 Your settings, photo index and Chrome session stay on your computer. The `database` folder contains your Instagram session, so don't share it.
 

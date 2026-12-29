@@ -17,12 +17,13 @@ function render() {
     $('postedMessage').hidden = posts.length > 0;
     $('postedYear').hidden = !posts.length;
     $('postedGrid').replaceChildren(...shown.map(post => {
-        const tile = el('button', { type: 'button', className: 'tile post-tile', 'aria-pressed': post.key === openKey,
-            'aria-label': `${batchName(post)}, ${files(post.count)}`, title: batchName(post),
-            onclick: () => { openKey = post.key; render(); $('postedGrid').querySelector('[aria-pressed="true"]').focus(); } });
-        if (post.media.length) tile.append(thumbnail(batchItems(post)[0]));
-        if (post.count > 1) tile.append(icon('copies'));
-        return tile;
+        const photo = el('span', { className: 'tile' });
+        if (post.media.length) photo.append(thumbnail(batchItems(post)[0]));
+        if (post.count > 1) photo.append(icon('copies'));
+        return el('button', { type: 'button', className: 'cover', 'aria-pressed': post.key === openKey,
+            'aria-label': `${batchName(post)}, ${files(post.count)}`,
+            onclick: () => { openKey = post.key; render(); $('postedGrid').querySelector('[aria-pressed="true"]').focus(); },
+        }, photo, el('span', { className: 'small' }, batchName(post)));
     }));
     const post = posts.find(item => item.key === openKey);
     $('postedSide').hidden = !post;
@@ -30,7 +31,7 @@ function render() {
     if (!post) return;
     preview.show(batchItems(post), post.caption, post.shape, { restart: true });
     const date = post.postedAt && new Date(post.postedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-    $('postedInfo').textContent = files(post.count) + (date ? ` · Posted ${date}` : '');
+    $('postedInfo').textContent = files(post.count) + (date ? `, posted ${date}` : '');
 }
 
 export function startPosted() {

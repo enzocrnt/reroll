@@ -9,6 +9,7 @@ import { createPreview } from './preview.js';
 
 const CAPTION_LIMIT = 2200;
 const CAPTION_SAVE_DELAY = 400;
+const SHOWN = 5;             // Photos beside each batch's name.
 
 let batches = [];
 let openKey = '';
@@ -62,16 +63,15 @@ function createCard(batch) {
             render();
             $('queueList').querySelector('[aria-expanded="true"]').focus();
         },
-    }, batch.media.length ? thumbnail(batchItems(batch)[0]) : el('span', { className: 'unavailable' }),
-    el('span', {}, el('b', {}, batchName(batch)), el('span', { className: 'muted small' }, `${files(batch.count)} · ${shapeName(batch.shape)}`)),
-    icon('down'));
+    }, el('span', { className: 'strip' }, ...batchItems(batch).slice(0, SHOWN).map(item => thumbnail(item))),
+    el('span', {}, el('b', {}, batchName(batch)), el('span', { className: 'muted small' }, `${files(batch.count)}, ${shapeName(batch.shape)}`)));
     const card = el('article', { className: `batch ${open ? 'open' : ''}`, 'data-key': batch.key }, header, el('p', { className: 'notice', role: 'status' }));
     renderNotice(card, batch);
     if (!open) return card;
 
     const count = el('span', { className: 'muted small' });
     const showCount = (prefix = '') => {
-        count.textContent = `${prefix}${batch.caption.length.toLocaleString()} / ${CAPTION_LIMIT.toLocaleString()}`;
+        count.textContent = `${prefix}${batch.caption.length.toLocaleString()} of ${CAPTION_LIMIT.toLocaleString()} characters`;
     };
     const box = el('textarea', { id: 'caption', rows: 5, maxLength: CAPTION_LIMIT, value: batch.caption, disabled: active, placeholder: 'Write a caption' });
     box.addEventListener('input', () => {
@@ -82,7 +82,7 @@ function createCard(batch) {
         clearTimeout(captionTimers.get(batch.key));
         captionTimers.set(batch.key, setTimeout(handle(async () => {
             await saveCaption(batch.key);
-            showCount('Saved · ');
+            showCount('Saved. ');
         }), CAPTION_SAVE_DELAY));
     });
     box.addEventListener('blur', handle(() => saveCaption(batch.key)));
@@ -92,13 +92,13 @@ function createCard(batch) {
     const button = (className, symbol, text, action, disabled = false, title = '') =>
         el('button', { type: 'button', className: `button ${className}`, disabled, title, onclick: handle(() => action(batch)) }, icon(symbol), text);
     const actions = el('div', { className: 'actions' },
-        button('primary wide', 'send', 'Post', postBatch, upload.running || !app.state.canPost, app.state.canPost ? '' : 'Posting is off in demo mode'),
+        button('primary', 'send', 'Post to Instagram', postBatch, upload.running || !app.state.canPost, app.state.canPost ? '' : 'Posting is off in demo mode'),
         ...(unconfirmed ? [button('', 'check', 'Mark as posted', markPosted, active)] : []),
-        button('', 'edit', 'Edit', editBatch, active || unconfirmed, unconfirmed ? "This may already be on Instagram, so it can't be edited" : ''),
+        button('', 'edit', 'Edit photos', editBatch, active || unconfirmed, unconfirmed ? "This may already be on Instagram, so it can't be edited" : ''),
         button('', 'folder', 'Open folder', item => call('open_batch_folder', item.key)),
         button('danger', 'trash', 'Remove', removeBatch, active));
     card.append(el('div', { className: 'batch-body' },
-        el('div', { className: 'caption-row' }, el('label', { htmlFor: 'caption' }, 'Caption'), count), box, actions));
+        el('label', { htmlFor: 'caption' }, 'Caption'), box, count, actions));
     return card;
 }
 
