@@ -2,6 +2,32 @@
 
 Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are described on the [Releases page](https://github.com/enzocrnt/reroll/releases).
 
+## Unreleased
+
+### Highlights
+
+- **Crop and rotate:** In Queue, move, zoom or turn each photo to any angle, and see exactly what will be posted
+- **A calmer look:** Neutral colors, with Queue, Posted and Calendar laid out around your photos
+- **A calendar you can recognize:** Each day shows one of its photos, and days you've posted from are marked "Posted"
+
+### Added
+
+- Crop and rotate for photos in the queue: drag to move, drag outside the frame to rotate, scroll to zoom, or type an exact angle. Your originals never change, and Reset undoes it
+- Your Instagram username in the post previews, set in Settings
+- A cover photo for each day in the calendar
+
+### Changed
+
+- Each batch in the queue has its own card
+- The post preview stays centered beside your photos on every page
+- Reroll is now the last button on Create, after Undo and Save to queue
+
+### Known limits
+
+- Cropped photos matched the preview in tests, but have not been used in a real post yet
+- Videos can't be cropped or rotated
+- Posting works with Instagram in English, and Instagram may restrict accounts that use automation
+
 ## v3.1.0 - A New Look, a Post Preview & Longer Dumps
 
 *Released 2026-12-27*

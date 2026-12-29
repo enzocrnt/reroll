@@ -17,10 +17,11 @@ I had years of phone photos on an external drive and wanted to post them one day
 - **Works with any folder layout.** It finds dates from filenames, photo metadata, or the file's modified time.
 - **Instant rerolls.** Lock the photos you like and reroll the rest.
 - **See the post first.** An Instagram-style preview follows your order, caption and photo shape.
+- **Crop and rotate.** Move, zoom or turn each photo to any angle in the queue. Only the copy that gets posted is cropped.
 - **A day, a trip or a year.** Pick a day, range, month, year or everything. Longer periods are spread evenly, so one busy day doesn't take over.
 - **Change your mind.** Undo a reroll, or edit a batch that's already in the queue.
 - **Your order.** Drag photos, or move them with Alt + arrow keys.
-- **Skips what you've posted** or queued, and jumps over days with no photos.
+- **Skips what you've posted** or queued, and jumps over days with no photos. The calendar marks days you've posted from.
 - **Safe with your files.** Originals are only read and copied. Removed batches go to the Recycle Bin or Trash. If Windows can't recycle one, Reroll keeps it and tells you why.
 - **Honest upload results.** If Instagram doesn't confirm a post, the app says so instead of assuming it worked.
 - **Fixes wrong camera clocks.** Add or subtract time for one camera, and its files move to the right day. The files themselves aren't changed.
@@ -68,6 +69,7 @@ Your settings, photo index and Chrome session stay on your computer. The `databa
 | `reroll/studio.py` | App logic, separate from the interface |
 | `reroll/media_index.py` | SQLite index of the source folder |
 | `reroll/batches.py` | Staged and posted batches, stored as normal folders |
+| `reroll/crop.py` | Crops and rotates photos for posting, using Pillow |
 | `reroll/uploader.py` | Posts through instagram.com, using Selenium |
 | `reroll/web/` | Interface in plain HTML, CSS and JavaScript |
 | `site/` | Website and online demo, built by `tools/build_site.py` |
