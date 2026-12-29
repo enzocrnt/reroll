@@ -1,9 +1,11 @@
 /* The Queue page: captions, posting, and changes to batches that are waiting. */
 
 import {
-    $, app, batchItems, call, confirmAction, el, files, handle, icon, isShowing, pages, shapeName, showPage, thumbnail, toast,
+    $, app, batchItems, call, confirmAction, el, files, handle, icon, isShowing, pages, shapeName, showPage, toast,
 } from './common.js';
+import { openAdjust, startAdjust } from './adjust.js';
 import { editBatch } from './create.js';
+import { croppedThumbnail } from './crop.js';
 import { batchName } from './periods.js';
 import { createPreview } from './preview.js';
 
@@ -38,12 +40,12 @@ export async function loadBatches({ redraw = false } = {}) {
     render();
 }
 
-function render() {
+function render(restart = true) {
     if (!opened()) openKey = batches[0]?.key || '';
     $('queueTotal').textContent = batches.length ? `${batches.length} waiting` : '';
     $('queueMessage').hidden = batches.length > 0;
     $('queueList').replaceChildren(...batches.map(createCard));
-    showPreview(true);
+    showPreview(restart);
 }
 
 function showPreview(restart = false) {
@@ -63,7 +65,7 @@ function createCard(batch) {
             render();
             $('queueList').querySelector('[aria-expanded="true"]').focus();
         },
-    }, el('span', { className: 'strip' }, ...batchItems(batch).slice(0, SHOWN).map(item => thumbnail(item))),
+    }, el('span', { className: 'strip' }, ...batchItems(batch).slice(0, SHOWN).map(item => croppedThumbnail(item, 62 / 76))),
     el('span', {}, el('b', {}, batchName(batch)), el('span', { className: 'muted small' }, `${files(batch.count)}, ${shapeName(batch.shape)}`)));
     const card = el('article', { className: `batch ${open ? 'open' : ''}`, 'data-key': batch.key }, header, el('p', { className: 'notice', role: 'status' }));
     renderNotice(card, batch);
@@ -95,8 +97,10 @@ function createCard(batch) {
         button('primary', 'send', 'Post to Instagram', postBatch, upload.running || !app.state.canPost, app.state.canPost ? '' : 'Posting is off in demo mode'),
         ...(unconfirmed ? [button('', 'check', 'Mark as posted', markPosted, active)] : []),
         button('', 'edit', 'Edit photos', editBatch, active || unconfirmed, unconfirmed ? "This may already be on Instagram, so it can't be edited" : ''),
+        button('', 'crop', 'Crop and rotate', item => adjustPhotos(item, preview.position()), active || unconfirmed || !batch.media.some(item => item.kind === 'photo')),
         button('', 'folder', 'Open folder', item => call('open_batch_folder', item.key)),
         button('danger', 'trash', 'Remove', removeBatch, active));
+    actions.querySelector('[href="#i-crop"]').closest('button').dataset.crop = '';
     card.append(el('div', { className: 'batch-body' },
         el('label', { htmlFor: 'caption' }, 'Caption'), box, count, actions));
     return card;
@@ -111,6 +115,22 @@ function renderNotice(card, batch) {
     notice.className = `notice ${type}`;
     notice.textContent = text;
     notice.hidden = !text;
+}
+
+function adjustPhotos(batch, position) {
+    if (isUploading(batch)) throw new Error('This batch is uploading.');
+    if (batch.status === 'unconfirmed') throw new Error("This may already be on Instagram, so it can't be edited.");
+    return openAdjust({
+        key: batch.key, shape: batch.shape, items: batchItems(batch),
+        onSave(item, adjust) {
+            const current = batches.find(other => other.key === batch.key);
+            const media = current?.media.find(other => other.name === item.stored);
+            if (!media) return;
+            media.adjust = adjust;
+            render(false);
+            if (document.activeElement === document.body) $('queueList').querySelector('[data-crop]')?.focus();  // Its button was redrawn.
+        },
+    }, position);
 }
 
 async function saveCaption(key) {
@@ -178,7 +198,8 @@ export function startQueue() {
         await call('save_shape', batch.key, shape);
         batch.shape = shape;
         render();
-    }));
+    }), handle(position => adjustPhotos(opened(), position)));
+    startAdjust();
     document.addEventListener('batches-changed', handle(() => loadBatches()));
     $('uploadBar').addEventListener('click', handle(() => showPage('queue', upload.key)));
     $('queueCreate').addEventListener('click', handle(() => showPage('create')));

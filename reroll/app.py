@@ -184,6 +184,16 @@ def save_shape(key, shape):
 
 
 @expose
+def save_adjustment(key, name, adjust):
+    studio.save_adjustment(key, name, adjust)
+
+
+@expose
+def get_photo_size(key, name):
+    return in_background(studio.photo_size, key, name)
+
+
+@expose
 def save_caption(key, caption):
     studio.save_caption(key, caption)
 

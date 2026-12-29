@@ -1,8 +1,7 @@
 /* The Instagram-style carousel, and the large view of one photo. */
 
 import { $, SHAPES, app, el, fileUrl, icon } from './common.js';
-
-const LIMITS = [0.8, 1.91];  // The tallest and widest shapes Instagram shows.
+import { place, shapeRatio, sizeOf } from './crop.js';
 
 const username = () => app.preferences.username || 'your_account';
 
@@ -23,20 +22,24 @@ export function captionNodes(text) {
         .map((part, index) => (index % 2 ? el('span', { className: 'link' }, part) : part));
 }
 
-/** Build a preview inside `container`. `onShape` is called when a shape is chosen; without it, there's no choice. */
-export function createPreview(container, onShape = null) {
+/** Build a preview inside `container`. `onShape` is called when a shape is chosen, and `onAdjust` with a photo's
+    position; without them, there's no choice. */
+export function createPreview(container, onShape = null, onAdjust = null) {
     let items = [];
     let at = 0;
     let shape = null;
+    let ratio = 1;
 
     const slides = el('div', { className: 'slides' });
     const counter = el('span', { className: 'badge counter' });
     const back = el('button', { type: 'button', className: 'arrow back', 'aria-label': 'Previous photo', onclick: () => go(at - 1) }, icon('left'));
     const forward = el('button', { type: 'button', className: 'arrow forward', 'aria-label': 'Next photo', onclick: () => go(at + 1) }, icon('right'));
     const enlarge = el('button', { type: 'button', className: 'arrow enlarge', 'aria-label': 'View large', title: 'View large',
-        onclick: () => openViewer(items, at) }, icon('expand'));
+        onclick: () => openViewer(items, at, null, ratio) }, icon('expand'));
+    const adjust = el('button', { type: 'button', className: 'arrow adjust', 'aria-label': 'Crop and rotate', title: 'Crop and rotate',
+        onclick: () => onAdjust(at) }, icon('crop'));
     const frame = el('div', { className: 'frame', tabIndex: 0, role: 'group', 'aria-label': 'Post preview. Use the left and right arrow keys.' },
-        slides, counter, back, forward, enlarge);
+        slides, counter, back, forward, enlarge, adjust);
     const dots = el('div', { className: 'dots', 'aria-hidden': 'true' });
     const owner = el('b');
     const words = el('p', { className: 'post-caption' });
@@ -79,7 +82,11 @@ export function createPreview(container, onShape = null) {
         items.forEach((item, index) => {
             const slide = slides.children[index];
             const wanted = Math.abs(index - at) <= 1;  // Only load the photos beside the current one.
-            if (wanted && !slide.firstChild) slide.append(largeMedia(item, index === at));
+            if (wanted && !slide.firstChild) {
+                const media = largeMedia(item, index === at);
+                media.addEventListener('load', () => place(media, ratio, items[index]?.adjust));
+                slide.append(media);
+            }
             const video = slide.querySelector('video');
             if (video) index === at ? video.play().catch(() => {}) : video.pause();
             slide.inert = index !== at;
@@ -87,6 +94,7 @@ export function createPreview(container, onShape = null) {
         counter.textContent = `${at + 1}/${total}`;
         counter.hidden = total < 2;
         back.hidden = at === 0;
+        adjust.hidden = !onAdjust || items[at]?.kind !== 'photo';
         forward.hidden = at >= total - 1;
         const shown = Math.min(5, total);
         const start = Math.max(0, Math.min(at - 2, total - shown));
@@ -97,16 +105,23 @@ export function createPreview(container, onShape = null) {
         })));
     }
 
+    function useRatio(value) {
+        ratio = value;
+        frame.style.aspectRatio = value;
+        items.forEach((item, index) => {
+            const image = slides.children[index]?.querySelector('img');
+            if (image) place(image, ratio, item.adjust);
+        });
+    }
+
     function applyShape() {
-        const fixed = SHAPES.find(([id]) => id === shape)?.[2] ?? (shape === 'original' ? null : 1);
-        frame.style.aspectRatio = fixed || 1;
+        useRatio(shapeRatio(shape));
         SHAPES.forEach(([id], index) => buttons[index].setAttribute('aria-pressed', id === shape));
-        if (fixed || !items.length) return;
+        if (shape !== 'original' || !items.length) return;
         // Original follows the first photo, because one post has one shape.
         const first = slides.firstChild?.firstChild || largeMedia(items[0], false);
         const measure = () => {
-            const ratio = (first.naturalWidth || first.videoWidth) / (first.naturalHeight || first.videoHeight);
-            if (ratio && shape === 'original') frame.style.aspectRatio = Math.min(LIMITS[1], Math.max(LIMITS[0], ratio));
+            if (sizeOf(first)[0] && shape === 'original') useRatio(shapeRatio(shape, sizeOf(first), items[0].adjust));
         };
         first.addEventListener(items[0].kind === 'video' ? 'loadedmetadata' : 'load', measure, { once: true });
         measure();
@@ -135,6 +150,7 @@ export function createPreview(container, onShape = null) {
         caption(text) {
             words.replaceChildren(el('b', {}, `${username()} `), ...captionNodes(text));
         },
+        position: () => at,
         pause() { slides.querySelectorAll('video').forEach(video => video.pause()); },
     };
 }
@@ -144,12 +160,14 @@ export function createPreview(container, onShape = null) {
 let viewed = [];
 let viewedAt = 0;
 let moveViewed = null;
+let viewedRatio = 1;
 
 /** `onMove(from, to)` reorders `items`. With it, the view has buttons for people who can't drag. */
-export function openViewer(items, position, onMove = null) {
+export function openViewer(items, position, onMove = null, ratio = 1) {
     if (!items.length) return;
     viewed = items;
     moveViewed = onMove;
+    viewedRatio = ratio;
     $('viewerMove').hidden = !onMove;
     showLarge(position);
     $('viewer').showModal();
@@ -160,7 +178,13 @@ function showLarge(position) {
     viewedAt = position;
     const media = largeMedia(viewed[position], true);
     if (viewed[position].kind === 'video') media.controls = true;
-    $('viewerMedia').replaceChildren(media);
+    const { adjust } = viewed[position];
+    if (adjust) {
+        const box = el('div', { className: 'cropped' }, media);
+        box.style.setProperty('--ratio', viewedRatio);
+        media.addEventListener('load', () => place(media, viewedRatio, adjust));
+        $('viewerMedia').replaceChildren(box);
+    } else $('viewerMedia').replaceChildren(media);
     $('viewerName').textContent = `${position + 1} of ${viewed.length} · ${viewed[position].name}`;
     $('viewerBack').hidden = position === 0;
     $('viewerForward').hidden = position === viewed.length - 1;

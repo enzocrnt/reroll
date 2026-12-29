@@ -1,6 +1,7 @@
 /* The Posted page: a profile-style grid of batches that were posted. */
 
-import { $, app, batchItems, call, el, files, fillSelect, icon, on, pages, thumbnail } from './common.js';
+import { $, app, batchItems, call, el, files, fillSelect, icon, on, pages } from './common.js';
+import { croppedThumbnail } from './crop.js';
 import { batchName } from './periods.js';
 import { createPreview } from './preview.js';
 
@@ -18,7 +19,7 @@ function render() {
     $('postedYear').hidden = !posts.length;
     $('postedGrid').replaceChildren(...shown.map(post => {
         const photo = el('span', { className: 'tile' });
-        if (post.media.length) photo.append(thumbnail(batchItems(post)[0]));
+        if (post.media.length) photo.append(croppedThumbnail(batchItems(post)[0], 0.8));
         if (post.count > 1) photo.append(icon('copies'));
         return el('button', { type: 'button', className: 'cover', 'aria-pressed': post.key === openKey,
             'aria-label': `${batchName(post)}, ${files(post.count)}`,

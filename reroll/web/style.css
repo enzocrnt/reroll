@@ -234,7 +234,8 @@ li:hover .enlarge-tile, .enlarge-tile:focus-visible { opacity: 1; }
 .frame { position: relative; border-radius: 6px;  /* Unlike hidden, it can never be scrolled between photos. */ overflow: clip; background: #000; color: #ddd; touch-action: pan-y; user-select: none; }
 .frame:focus-visible { outline-offset: -3px; }
 .slides { display: flex; height: 100%; transition: transform .25s; }
-.slide { flex: 0 0 100%; height: 100%; }
+.slide { position: relative; flex: 0 0 100%; height: 100%; overflow: clip; }
+.cropped { position: relative; display: block; width: 100%; height: 100%; overflow: clip; }
 .slide img, .slide video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .badge.counter { top: 12px; right: 12px; font-size: 12px; line-height: 22px; }
 .arrow { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .88); color: #17171a; cursor: pointer; }
@@ -242,6 +243,7 @@ li:hover .enlarge-tile, .enlarge-tile:focus-visible { opacity: 1; }
 .arrow.back { top: calc(50% - 15px); left: 10px; }
 .arrow.forward { top: calc(50% - 15px); right: 10px; }
 .arrow.enlarge { right: 10px; bottom: 10px; }
+.arrow.adjust { right: 48px; bottom: 10px; }
 .dots { display: flex; align-items: center; justify-content: center; gap: 4px; height: 24px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .5; }
 .dots .on { background: var(--text); opacity: 1; }
@@ -362,6 +364,34 @@ dialog h2 { margin-bottom: 4px; font-size: 19px; }
 #viewerMove { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; }
 .viewer .arrow { width: 40px; height: 40px; }
 .viewer .arrow.enlarge { top: 12px; bottom: auto; }
+
+#viewerMedia .cropped { width: min(calc(var(--window-width) - 112px), calc((var(--window-height) - 96px) * var(--ratio))); height: auto; aspect-ratio: var(--ratio); }
+#viewerMedia .cropped img { max-height: none; }
+
+/* Adjust photo: dark in both themes, so the photo is all you see. */
+.adjuster[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.adjuster { background: #0c0c0e; --raised: #242428; --hover: #303036; --text: #f4f4f6; --panel: #18181b; --field: #7a7a85; --purple: #8a63ff; --purple-hover: #9b79ff; --on-purple: #0e0720; color-scheme: dark; }
+.adjust-head { z-index: 1; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px; }
+.adjust-head h2 { min-width: 150px; margin: 0; font-size: 16px; text-align: center; }
+#adjustStage { display: grid; place-items: center; overflow: clip; touch-action: none; user-select: none; cursor: url("rotate.svg") 14 14, crosshair; }
+#adjustStage[data-mode="move"] { cursor: grab; }
+#adjustStage[data-mode="move"].dragging { cursor: grabbing; }
+#adjustStage[data-mode="zoom"] { cursor: nwse-resize; }
+#adjustStage:focus-visible { outline-offset: -3px; }
+#adjustFrame { position: relative; }
+#adjustFrame > *, #adjustPhoto img { pointer-events: none; }
+#adjustPhoto, #adjustShade, #adjustCorners { position: absolute; inset: 0; }
+#adjustShade { box-shadow: 0 0 0 200vmax rgb(12 12 14 / .68); }
+#adjustOutline { outline: 1px solid rgb(255 255 255 / .55); }
+#adjustPhoto:empty ~ #adjustOutline { display: none; }
+#adjustCorners { inset: -5px; --line: linear-gradient(#e8e8ec, #e8e8ec); background: var(--line) 0 0 / 26px 4px, var(--line) 0 0 / 4px 26px, var(--line) 100% 0 / 26px 4px, var(--line) 100% 0 / 4px 26px, var(--line) 0 100% / 26px 4px, var(--line) 0 100% / 4px 26px, var(--line) 100% 100% / 26px 4px, var(--line) 100% 100% / 4px 26px, var(--line) 50% 0 / 44px 4px, var(--line) 50% 100% / 44px 4px, var(--line) 0 50% / 4px 44px, var(--line) 100% 50% / 4px 44px; background-repeat: no-repeat; }
+.adjust-tools { z-index: 1; display: grid; gap: 8px; width: min(560px, 100%); margin: 0 auto; padding: 12px 16px 20px; }
+.adjust-tools > p { color: #a3a3ad; text-align: center; }
+.adjust-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 84px; align-items: center; gap: 12px; }
+.adjust-row input[type="range"] { width: 100%; height: 30px; margin: 0; accent-color: var(--purple); cursor: pointer; }
+.degrees { display: flex; align-items: center; gap: 4px; }
+.degrees input { min-height: 34px; }
+.adjust-tools .actions { justify-content: center; margin-top: 6px; }
 
 .popup { position: fixed; right: 20px; bottom: 20px; z-index: 8; width: min(370px, calc(var(--window-width) - 24px)); padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); box-shadow: 0 16px 48px rgb(0 0 0 / .45); }
 .popup-text { display: flex; align-items: flex-start; gap: 11px; }

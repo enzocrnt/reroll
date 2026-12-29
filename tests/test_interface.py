@@ -12,6 +12,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 
+from reroll import crop
 from tools.build_site import build
 
 
@@ -266,6 +267,75 @@ def test_large_windows_are_filled(page, width, height):
         assert page.driver.execute_script("return document.querySelector('#createPreview .frame').scrollLeft") == 0
     finally:
         page.driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
+
+
+def test_crop_and_rotate(page):
+    def drag(start, end):
+        ActionChains(page.driver, duration=60).move_to_element_with_offset(stage, *start).click_and_hold().move_to_element_with_offset(
+            stage, *end).release().perform()
+
+    def turned():
+        return page.driver.execute_script("return document.querySelector('#adjustPhoto img')?.style.transform || ''")
+
+    def degrees():
+        return float(page.one("#adjustDegrees").get_attribute("value"))
+
+    page.save()
+    page.click("#viewQueue")
+    page.wait(page.queue_is_open)
+    page.click("[data-crop]")
+    page.wait(turned)
+    stage = page.one("#adjustStage")
+    box = page.one("#adjustFrame").rect
+    assert not page.one("#adjustReset").is_enabled()
+
+    # Typing an exact angle, and dragging outside the frame, both rotate.
+    page.one("#adjustDegrees").send_keys(Keys.CONTROL + "a" + Keys.NULL + "12")
+    assert turned() == "rotate(12deg)"
+    side = round(box["width"] / 2 + 60)
+    drag((side, 0), (side, 40))
+    assert degrees() > 14
+    page.one("#adjustAngle").send_keys(Keys.SHIFT + Keys.ARROW_LEFT)
+
+    # Dragging inside moves the photo, once there's room to.
+    page.driver.execute_script("const z = document.querySelector('#adjustZoom'); z.value = 1.3; z.dispatchEvent(new Event('input'))")
+    before, angle = page.one("#adjustPhoto img").get_attribute("style"), degrees()
+    drag((0, 0), (-40, 0))
+    assert page.one("#adjustPhoto img").get_attribute("style") != before and degrees() == angle
+
+    page.click("#adjustRight")
+    page.click("#adjustForward")
+    page.wait(lambda: turned() == "rotate(0deg)")
+    page.click("#adjustBack")
+    page.wait(lambda: turned() == f"rotate({90 + angle:g}deg)")
+    page.click("#adjustDone")
+    preview = "return document.querySelector('#queuePreview .slide:not([inert]) img').style.transform"
+    page.wait(lambda: page.driver.execute_script(preview) == f"rotate({90 + angle:g}deg)")
+    assert len(page.all(".batch .cropped")) == 1
+
+    page.click("#queuePreview .arrow.adjust")
+    page.wait(turned)
+    page.click("#adjustReset")
+    page.one("#adjustStage").send_keys(Keys.ESCAPE)
+    page.wait(lambda: page.driver.execute_script(preview) == "")
+
+
+def test_preview_and_post_are_cropped_the_same_way(page):
+    cases = [(size, ratio, turn, angle, zoom, x, y)
+             for size in ([800, 600], [600, 900]) for ratio in (0.8, 1, 16 / 9) for turn in (0, 90, 180, 270)
+             for angle, zoom, x, y in ((0, 1, 0.5, 0.5), (12, 1.5, 0.1, 0.9), (-45, 2, 0.7, 0.3))]
+    shown = page.driver.execute_async_script("""
+        const [cases, done] = arguments;
+        import('./crop.js').then(({ fit }) => done(cases.map(([size, ratio, turn, angle, zoom, x, y]) => {
+            const f = fit(size, ratio, { turn, angle, zoom, x, y });
+            return [f.across, f.down, f.x, f.y];
+        })))""", cases)
+    for (size, ratio, turn, angle, zoom, x, y), (across, down, left, top) in zip(cases, shown):
+        turn_point = {0: lambda x, y: (x, y), 90: lambda x, y: (1 - y, x), 180: lambda x, y: (1 - x, 1 - y), 270: lambda x, y: (y, 1 - x)}[turn]
+        width, height = size if turn % 180 == 0 else size[::-1]
+        made = crop.frame(width, height, ratio, angle, zoom, *turn_point(x, y))
+        left, top = turn_point(left, top)
+        assert made == pytest.approx((across, down, left * width, top * height))
 
 
 def test_username_replaces_the_placeholder(page):

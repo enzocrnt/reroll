@@ -35,6 +35,9 @@
         <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
         <symbol id="i-copies" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
         <symbol id="i-photo" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M15 9v.01M4 16l4.5-4.5L16 19M14 14l2-2 4 4"/></symbol>
+        <symbol id="i-crop" viewBox="0 0 24 24"><path d="M8 4v11a1 1 0 0 0 1 1h11M4 8h11a1 1 0 0 1 1 1v11"/></symbol>
+        <symbol id="i-turn-right" viewBox="0 0 24 24"><path d="M19.9 11A8 8 0 1 0 19.4 15M20 4v7h-7"/></symbol>
+        <symbol id="i-turn-left" viewBox="0 0 24 24"><path d="M4.1 11A8 8 0 1 1 4.6 15M4 4v7h7"/></symbol>
         <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     </svg>
 
@@ -248,6 +251,36 @@
         <button class="arrow back" id="viewerBack" type="button" aria-label="Previous photo"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
         <button class="arrow forward" id="viewerForward" type="button" aria-label="Next photo"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
         <button class="arrow enlarge" id="viewerClose" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </dialog>
+
+    <dialog class="viewer adjuster" id="adjustDialog" aria-labelledby="adjustTitle">
+        <div class="adjust-head">
+            <button class="button square" id="adjustBack" type="button" aria-label="Previous photo" title="Previous photo"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+            <h2 id="adjustTitle" aria-live="polite"></h2>
+            <button class="button square" id="adjustForward" type="button" aria-label="Next photo" title="Next photo"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+        <div id="adjustStage" tabindex="0" role="group" aria-label="Photo. Use the arrow keys to move it.">
+            <div id="adjustFrame"><div id="adjustPhoto"></div><div id="adjustShade"></div><div id="adjustOutline"></div><div id="adjustCorners"></div></div>
+        </div>
+        <div class="adjust-tools">
+            <p class="small">Drag to move. Drag outside the frame to rotate. Scroll to zoom.</p>
+            <div class="adjust-row">
+                <label for="adjustAngle">Angle</label>
+                <input id="adjustAngle" type="range" min="-45" max="45" step="0.1" title="Double-click to set it to 0">
+                <span class="degrees"><input id="adjustDegrees" type="number" min="-45" max="45" step="0.1" aria-label="Angle in degrees">°</span>
+            </div>
+            <div class="adjust-row">
+                <label for="adjustZoom">Zoom</label>
+                <input id="adjustZoom" type="range" min="1" max="4" step="0.01">
+                <span id="adjustZoomText"></span>
+            </div>
+            <div class="actions">
+                <button class="button" id="adjustLeft" type="button"><svg class="icon" aria-hidden="true"><use href="#i-turn-left"/></svg>Turn left</button>
+                <button class="button" id="adjustRight" type="button"><svg class="icon" aria-hidden="true"><use href="#i-turn-right"/></svg>Turn right</button>
+                <button class="button" id="adjustReset" type="button">Reset</button>
+                <button class="button primary" id="adjustDone" type="button">Done</button>
+            </div>
+        </div>
     </dialog>
 
     <dialog id="activityDialog" aria-labelledby="activityTitle">

@@ -144,3 +144,38 @@ def test_clock_correction_survives_rescans(tmp_path, make_media):
     wait_until(lambda: not app.scan_status()["running"])
     assert app.calendar() == {"2024-05-08": 2}
     assert app.cameras()[0]["hours"] == 7
+
+
+def test_adjusted_photos_are_what_gets_uploaded(studio):
+    sent = []
+
+    def upload(paths, caption, profile_dir, on_progress, on_submit, shape):
+        sent.extend((os.path.dirname(path), os.path.isfile(path)) for path in paths)
+        return "failed", ""
+
+    app = studio(upload)
+    batch = app.create_batch([item["id"] for item in app.pick("2024-01-01", count=2)], shape="square")
+    key, name = batch["key"], batch["media"][0]["name"]
+    adjust = {"turn": 0, "angle": 12, "zoom": 1, "x": 0.5, "y": 0.5, "ratio": 1}
+    with pytest.raises(StudioError):
+        app.save_adjustment(key, name, {**adjust, "angle": 90})
+    app.save_adjustment(key, name, adjust)
+    assert app.batch_contents(key)[0]["adjust"] == adjust
+    app.update_batch(key, [item["id"] for item in app.batch_contents(key)], shape="square")
+    assert app.batches()[0]["media"][0]["adjust"] == adjust
+    app.start_upload(key)
+    wait_until(lambda: not app.upload_status()["running"])
+    folder = app.batch_folder(key)
+    assert [exists for _, exists in sent] == [True, True]
+    assert sent[0][0] != folder and sent[1][0] == folder and not os.path.exists(sent[0][0])
+
+
+def test_a_photo_that_cannot_be_cropped_stops_the_post(studio, monkeypatch):
+    called = []
+    app = studio(lambda *args, **kwargs: called.append(1))
+    batch = app.create_batch([item["id"] for item in app.pick("2024-01-01", count=1)])
+    app.save_adjustment(batch["key"], batch["media"][0]["name"], {"turn": 90, "angle": 0, "zoom": 1, "x": 0.5, "y": 0.5, "ratio": 1})
+    monkeypatch.setattr("reroll.crop.render", lambda *args: 1 / 0)
+    app.start_upload(batch["key"])
+    wait_until(lambda: not app.upload_status()["running"])
+    assert not called and app.upload_status()["result"] == "failed" and app.batches()[0]["status"] == "staged"

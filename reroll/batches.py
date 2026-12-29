@@ -13,6 +13,7 @@ import time
 
 from PIL import Image, ImageOps
 
+from reroll import crop
 from reroll.history import fingerprint
 from reroll.media_types import HEIC_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension, kind_of
 from reroll.recycle import CannotRecycle, recycle
@@ -92,6 +93,7 @@ class BatchStore:
                     "status": STAGED,
                     "files": [item.get("fingerprint") or fingerprint(item["name"], item["size"]) for item in items],
                     "sources": [item.get("source", "") for item in items],
+                    "adjust": [item.get("adjust") for item in items],
                     "period": period,
                     "shape": shape,
                 },
@@ -124,6 +126,7 @@ class BatchStore:
         date = datetime.datetime.strptime(_KEY_DATE.search(key)[0], "%m-%d-%Y").date()
         details = _read_details(path)
         media = [os.path.basename(file) for file in self.media_paths(key)]
+        adjust = _adjustments(details, media)
         try:
             with open(os.path.join(path, _CAPTION_FILE), encoding="utf-8") as file:
                 caption = file.read()
@@ -133,7 +136,7 @@ class BatchStore:
             "key": key,
             "day": date.isoformat(),
             "count": len(media),
-            "media": [{"name": name, "kind": kind_of(name)} for name in media],
+            "media": [{"name": name, "kind": kind_of(name), "adjust": adjust[name]} for name in media],
             "period": details.get("period"),
             "shape": details.get("shape"),
             "postedAt": details.get("posted_at", ""),
@@ -162,8 +165,10 @@ class BatchStore:
         """Each file with where it came from, so the batch can be edited."""
         details = _read_details(self.path(key))
         prints, sources = details.get("files") or [], details.get("sources") or []
+        paths = self.media_paths(key)
+        adjust = _adjustments(details, [os.path.basename(path) for path in paths])
         found = []
-        for path in self.media_paths(key):
+        for path in paths:
             stored = os.path.basename(path)
             name = _ORDER_PREFIX.sub("", stored)
             number = int(stored[:2]) if name != stored else len(prints)
@@ -175,6 +180,7 @@ class BatchStore:
                     "size": os.path.getsize(path),
                     "fingerprint": prints[number] if number < len(prints) else fingerprint(name, os.path.getsize(path)),
                     "source": sources[number] if number < len(sources) else "",
+                    "adjust": adjust[stored],
                 }
             )
         return found
@@ -188,6 +194,36 @@ class BatchStore:
         details.setdefault("files", _fingerprints(path))
         details["shape"] = shape
         _write_details(path, details)
+
+    def save_adjustment(self, key, name, adjust):
+        """Remember how one photo is framed. The photo itself is only changed for the post."""
+        path = self.path(key)
+        media = [os.path.basename(file) for file in self.media_paths(key)]
+        if name not in media or kind_of(name) != "photo":
+            raise BatchError("That photo is no longer in this batch.")
+        details = _read_details(path)
+        details.setdefault("files", _fingerprints(path))
+        saved = {**_adjustments(details, media), name: adjust}
+        numbers = {_number(stored, position): stored for position, stored in enumerate(media)}
+        details["adjust"] = [saved.get(numbers.get(number)) for number in range(max(numbers) + 1)]
+        _write_details(path, details)
+
+    def files_to_post(self, key, folder):
+        """The batch's files in order. Adjusted photos are made in `folder`; the rest are used as they are."""
+        batch, paths = self.get(key), self.media_paths(key)
+        adjust = [item["adjust"] for item in batch["media"]]
+        if not any(adjust):
+            return paths
+        first = (paths[0], adjust[0]) if batch["media"][0]["kind"] == "photo" else None
+        ratio = crop.shape_ratio(batch["shape"], first)
+        ready = []
+        for path, change in zip(paths, adjust):
+            if change:
+                target = os.path.join(folder, os.path.splitext(os.path.basename(path))[0] + ".jpg")
+                crop.render(path, target, change, ratio or change["ratio"])
+                path = target
+            ready.append(path)
+        return ready
 
     def remove(self, key):
         """Send a batch to the Recycle Bin / Trash."""
@@ -273,6 +309,23 @@ def _copy_for_upload(item, folder, position):
     photo.save(
         os.path.join(folder, f"{position:02d}_{stem}.jpg"), "JPEG", quality=95, icc_profile=icc_profile
     )
+
+
+def _number(stored, position):
+    """A file's place in the batch's details. Its name starts with it, except in folders changed by hand."""
+    return int(stored[:2]) if _ORDER_PREFIX.match(stored) else position
+
+
+def _adjustments(details, media):
+    saved = details.get("adjust") or []
+    found = {}
+    for position, name in enumerate(media):
+        number = _number(name, position)
+        try:
+            found[name] = crop.clean(saved[number]) if number < len(saved) else None
+        except ValueError:
+            found[name] = None
+    return found
 
 
 def _is_media(name):

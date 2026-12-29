@@ -3,9 +3,10 @@
 import datetime
 import hashlib
 import os
+import tempfile
 import threading
 
-from reroll import uploader
+from reroll import crop, uploader
 from reroll.activity import note
 from reroll.batches import STAGED, UNCONFIRMED, BatchError, BatchStore
 from reroll.config import Config, ConfigError
@@ -246,26 +247,44 @@ class Studio:
                 row = by_print.get(file["fingerprint"])
             if row and row["id"] not in seen and os.path.isfile(os.path.join(self.config.source_dir, row["rel_path"])):
                 seen.add(row["id"])
-                items.append(self._describe(self.index.get(self.config.source_dir, row["id"])))
+                item = self._describe(self.index.get(self.config.source_dir, row["id"]))
             else:
-                items.append(
-                    {"id": _COPY + file["stored"], "name": file["name"], "kind": kind_of(file["name"]), "takenAt": ""}
-                )
+                item = {"id": _COPY + file["stored"], "name": file["name"], "kind": kind_of(file["name"]), "takenAt": ""}
+            items.append({**item, "adjust": file["adjust"]})
         return items
 
     def update_batch(self, key, media_ids, period=None, shape=None):
         self._require_editable(key)
         store = self._batches()
-        copies = {_COPY + file["stored"]: file for file in store.contents(key)}
+        contents = store.contents(key)
+        copies = {_COPY + file["stored"]: file for file in contents}
+        adjust = {file["fingerprint"]: file["adjust"] for file in contents}
         items = [
             copies[media_id] if media_id in copies else self._to_copy(self._indexed(media_id))
             for media_id in _check_unique(media_ids)
         ]
+        for item in items:  # A photo that stays keeps its framing.
+            item.setdefault("adjust", adjust.get(fingerprint(item["name"], item["size"])))
         return store.update(key, items, _check_period(period), _check_shape(shape))
 
     def save_shape(self, key, shape):
         self._require_idle(key)
         self._batches().save_shape(key, _check_shape(shape))
+
+    def save_adjustment(self, key, name, adjust):
+        self._require_idle(key)
+        store = self._batches()
+        if store.get(key)["status"] != STAGED:
+            raise StudioError("This batch may already be on Instagram, so it can't be edited.")
+        try:
+            store.save_adjustment(key, name, crop.clean(adjust))
+        except ValueError as error:
+            raise StudioError(str(error)) from error
+
+    def photo_size(self, key, name):
+        """The width of the full photo, which decides how far it can be zoomed."""
+        path = self.batch_file(key, name)
+        return list(crop.upright_size(path)) if path and kind_of(name) == "photo" else None
 
     def _indexed(self, media_id):
         item = self.index.get(self.config.source_dir, media_id)
@@ -319,7 +338,15 @@ class Studio:
 
     def _run_upload(self, store, batch, paths):
         key = batch["key"]
+        folder = tempfile.TemporaryDirectory(prefix="reroll-post-", ignore_cleanup_errors=True)
         try:
+            try:
+                paths = store.files_to_post(key, folder.name)
+            except Exception as error:
+                note(f"[Upload] {type(error).__name__}: {error}")
+                message = "A photo couldn't be cropped, so nothing was posted. Reset its adjustment and try again."
+                self._upload_status.update(running=False, message=message, result=uploader.FAILED)
+                return
             result, message = self._upload(
                 paths,
                 batch["caption"],
@@ -336,6 +363,8 @@ class Studio:
         except Exception as error:
             note(f"[Upload] {type(error).__name__}: {error}")
             result, message = UNCONFIRMED, "The upload stopped unexpectedly. Check your profile before trying again."
+        finally:
+            folder.cleanup()
         note(f"[Upload] {key}: {result}. {message}")
         self._upload_status.update(running=False, message=message, result=result)
 

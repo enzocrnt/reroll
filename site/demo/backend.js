@@ -29,9 +29,10 @@ function findBatch(key) {
 
 async function fillBatch(batch, ids) {
     const { media } = await demoData;
+    const kept = Object.fromEntries((batch.media || []).map(item => [item.id, item.adjust]));
     batch.ids = ids;
     batch.count = ids.length;
-    batch.media = ids.map(id => describeItem(media.find(item => item.id === id)));
+    batch.media = ids.map(id => ({ ...describeItem(media.find(item => item.id === id)), adjust: kept[id] || null }));
 }
 
 const removeDemoBatch = batch => demoBatches.splice(demoBatches.indexOf(batch), 1);
@@ -152,6 +153,11 @@ const demoActions = {
         return { ...batch };
     },
     async save_shape(key, shape) { findBatch(key).shape = shape; },
+    async save_adjustment(key, name, adjust) {
+        const batch = findBatch(key);
+        batch.media = batch.media.map(item => (item.name === name ? { ...item, adjust } : item));
+    },
+    async get_photo_size() { return null; },
     async save_caption(key, caption) { findBatch(key).caption = caption; },
     async remove_batch(key) { removeDemoBatch(findBatch(key)); },
     async mark_posted(key) { finishPost(findBatch(key)); },
