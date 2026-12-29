@@ -128,6 +128,11 @@ def get_calendar():
 
 
 @expose
+def get_day_covers(month):
+    return in_background(studio.day_covers, month)
+
+
+@expose
 def get_cameras():
     return in_background(studio.cameras)
 

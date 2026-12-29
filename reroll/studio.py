@@ -140,6 +140,9 @@ class Studio:
     def calendar(self):
         return self.index.calendar(self.config.source_dir) if self.config.is_complete else {}
 
+    def day_covers(self, month):
+        return self.index.covers(self.config.source_dir, month) if self.config.is_complete else {}
+
     def pick(self, days, kind="all", count=MAX_BATCH_SIZE, exclude_ids=(), include_posted=False, include_queued=False, spread=False, editing=None, avoid_ids=()):
         """Pick random media from one day, several days, or every day (None).
 

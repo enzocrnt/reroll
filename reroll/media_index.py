@@ -166,6 +166,17 @@ class MediaIndex:
             )
             return {row["taken_on"]: row["total"] for row in rows}
 
+    def covers(self, source_dir, month):
+        """Return {"2024-01-31": one file} for each day of a month such as "2024-01". Photos come before videos."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, name, kind, taken_on FROM ("
+                " SELECT *, ROW_NUMBER() OVER (PARTITION BY taken_on ORDER BY kind = 'video', recorded_at, id) AS place"
+                " FROM media WHERE root = ? AND taken_on BETWEEN ? AND ?) WHERE place = 1",
+                (root_key(source_dir), f"{month}-01", f"{month}-31"),
+            )
+            return {row["taken_on"]: {key: row[key] for key in ("id", "name", "kind")} for row in rows}
+
     def pick(self, source_dir, days, kind="all", count=20, exclude_ids=(), skip=None, spread=False, avoid_ids=()):
         """Choose random media from `days`: one date, a list of dates, or None for every date.
 

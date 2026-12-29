@@ -187,3 +187,14 @@ def test_thumbnail_follows_the_photo_rotation(tmp_path):
     Image.new("RGB", (1200, 600), "teal").save(photo, exif=exif)
     with Image.open(thumbnail(str(tmp_path / "cache"), str(photo), "1_1")) as image:
         assert image.size == (240, 480)
+
+
+def test_covers_give_each_day_one_file_and_prefer_photos(source, index, make_media):
+    make_media(source / "clip.mp4", day="2024-01-05")
+    make_media(source / "photo.jpg", day="2024-01-05")
+    make_media(source / "only.mp4", day="2024-01-31")
+    make_media(source / "later.jpg", day="2024-02-01")
+    index.scan(source)
+    covers = index.covers(source, "2024-01")
+    assert {day: item["name"] for day, item in covers.items()} == {"2024-01-05": "photo.jpg", "2024-01-31": "only.mp4"}
+    assert covers["2024-01-05"]["kind"] == "photo"

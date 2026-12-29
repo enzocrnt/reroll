@@ -98,6 +98,14 @@ const demoActions = {
         for (const item of (await demoData).media) days[dayOf(item)] = (days[dayOf(item)] || 0) + 1;
         return Object.fromEntries(Object.entries(days).sort());
     },
+    async get_day_covers(month) {
+        const covers = {};
+        for (const item of (await demoData).media) {
+            const day = dayOf(item);
+            if (day.startsWith(month) && (!covers[day] || demoTime(item) < covers[day].takenAt)) covers[day] = describeItem(item);
+        }
+        return covers;
+    },
     async get_posted_days() {
         const posted = postedIds();
         return [...new Set((await demoData).media.filter(item => posted.has(item.id)).map(dayOf))];
