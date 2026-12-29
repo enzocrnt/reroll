@@ -1,6 +1,6 @@
 """Build the website and online demo into _site.
 
-The demo is the app's real interface with generated photos and a small stand-in for Python.
+The demo is the app's real interface with illustrated photos and a small stand-in for Python.
 """
 
 import json
@@ -12,6 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+from PIL import Image  # noqa: E402
 
 from reroll import __version__  # noqa: E402
 from reroll.demo import create_demo_folders  # noqa: E402
@@ -39,6 +41,12 @@ def build(output):
     shutil.copytree(ROOT / "site", output)
     shutil.copy(ROOT / "reroll" / "web" / "icon.svg", output / "icon.svg")
     shutil.copytree(ROOT / "docs", output / "img")
+
+    (output / "photos").mkdir()
+    for path in (ROOT / "reroll" / "samples").glob("*.jpg"):
+        with Image.open(path) as image:
+            image.thumbnail((600, 600))
+            image.save(output / "photos" / path.name, quality=78, optimize=True, progressive=True)
 
     owner, _, repo = os.environ.get("GITHUB_REPOSITORY", "").partition("/")
     address = f"https://{owner}.github.io/{repo}/" if repo else ""

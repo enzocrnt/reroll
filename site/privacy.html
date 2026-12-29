@@ -10,26 +10,24 @@
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <a class="brand" href="./" aria-label="Reroll home"><img src="icon.svg" alt="" width="30" height="30"><span>Reroll</span></a>
-    <nav>
-      <a href="./#about">About</a>
-      <a href="./#how">Features</a>
-      <a href="./#install">Install</a>
-      <a href="https://github.com/enzocrnt/reroll" class="gh">GitHub</a>
-    </nav>
-  </header>
+<header class="top stuck">
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="36" height="36">Reroll</a>
+    <nav aria-label="Page"><a href="./#try">Try it</a><a href="./#features">Features</a><a href="./#install">Install</a><a href="https://github.com/enzocrnt/reroll">GitHub</a></nav>
+    <a class="btn small" href="demo/">Online demo</a>
+  </div>
+</header>
 
-  <main id="main" class="policy" tabindex="-1">
+  <main id="main" class="policy wrap" tabindex="-1">
     <h1>Privacy, cookies and storage</h1>
-    <p>Last updated December 28, 2026</p>
+    <p>Last updated December 30, 2026</p>
     <p>Reroll is a free, open source project by <b>{{OWNER}}</b>. This page covers this website, the online demo and the app you install.</p>
     <p><b>In short:</b> the website has no accounts, analytics, ads, tracking or cookies of its own. The app keeps your photos and settings
       on your computer, and only sends what you choose to post to Instagram.</p>
 
     <h2 id="website">This website</h2>
     <p>I don't collect or receive any information about visitors. The site has no sign-up or contact forms, and it doesn't load fonts,
-      scripts or images from other companies.</p>
+      scripts or images from other companies. You can try some features on the home page. What you choose or type there isn't saved or sent.</p>
     <p>The site is hosted by GitHub Pages. GitHub says it
       <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">logs and stores visitors' IP addresses for security</a>.
       I don't run those servers. GitHub may process data in the United States and other countries.
@@ -47,7 +45,7 @@
       Earlier versions of the demo kept the same item in local storage. Opening the demo now deletes it.</p>
 
     <h2 id="demo">The online demo</h2>
-    <p>The demo only uses generated sample pictures. Captions stay in the page's memory and disappear when you reload or close it. A username typed in Settings stays until you close the tab, as described above.
+    <p>The demo only uses illustrated sample pictures. Captions stay in the page's memory and disappear when you reload or close it. A username typed in Settings stays until you close the tab, as described above.
       Nothing is uploaded or posted.</p>
 
     <h2 id="app">The app on your computer</h2>
@@ -89,16 +87,11 @@
       <b>Issues are public.</b> Don't post private details there, such as passwords, addresses, ID numbers or personal photos.</p>
   </main>
 
-  <footer>
-    <img src="icon.svg" alt="" width="22" height="22">
-    <span>Reroll · free and open source under the MIT license</span>
-    <a href="privacy.html">Privacy</a>
-    <a href="privacy.html#storage">Cookies and storage</a>
-    <a href="terms.html">Terms</a>
-    <a href="https://github.com/enzocrnt/reroll/issues">Contact</a>
-    <a href="https://github.com/enzocrnt/reroll">Source on GitHub</a>
-    <a href="https://enzocrnt.github.io/offload/">Also by me: offload</a>
-    <p>Not affiliated with, sponsored or endorsed by Instagram or Meta. Instagram is a trademark of Meta Platforms, Inc.</p>
-  </footer>
+<footer class="foot">
+  <div class="wrap"><a class="brand" href="./"><img src="icon.svg" alt="" width="36" height="36">Reroll</a>
+    <p>Free and open source under the MIT license.</p>
+    <nav aria-label="More"><a href="privacy.html">Privacy</a><a href="privacy.html#storage">Cookies and storage</a><a href="terms.html">Terms</a><a href="https://github.com/enzocrnt/reroll/issues">Contact</a><a href="https://github.com/enzocrnt/reroll">Source on GitHub</a><a href="https://enzocrnt.github.io/offload/">Also by me: offload</a></nav>
+    <p class="fine">Not affiliated with, sponsored or endorsed by Instagram or Meta. Instagram is a trademark of Meta Platforms, Inc.</p></div>
+</footer>
 </body>
 </html>

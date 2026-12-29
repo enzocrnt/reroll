@@ -421,6 +421,22 @@ def test_website_is_readable_and_fits(page, name, width):
         page.driver.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
 
 
+def test_website_keeps_locked_photos_and_shows_the_picks(page):
+    page.driver.get(page.driver.address.replace("demo/", ""))
+    cards = "return [...document.querySelectorAll('.card')].map(c => [c.classList.contains('locked'), c.querySelector('img').getAttribute('src')])"
+    before = page.driver.execute_script(cards)
+    assert sum(locked for locked, _ in before) == 3
+    page.driver.execute_script("document.querySelector('#reroll').click()")
+    page.wait(lambda: all(old[0] or old != new for old, new in zip(before, page.driver.execute_script(cards))))
+    after = page.driver.execute_script(cards)
+    assert all(old == new for old, new in zip(before, after) if old[0])
+    assert len({source for _, source in after}) == 10
+    preview = page.driver.execute_script("return [...document.querySelectorAll('#track img')].map(i => i.getAttribute('src'))")
+    assert preview == [source for _, source in after]
+    page.driver.execute_script("document.querySelector('.card').click()")
+    assert page.one("#kept").text == "2 locked, 8 to reroll."
+
+
 def test_demo_only_stores_choices_for_this_tab(page):
     stored = "return [Object.keys(sessionStorage), Object.keys(localStorage), document.cookie]"
     page.driver.execute_script("localStorage.setItem('reroll-demo', '{}')")  # Left by an older version.

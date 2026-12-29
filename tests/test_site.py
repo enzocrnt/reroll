@@ -13,6 +13,12 @@ def test_site_and_demo_are_complete(tmp_path, monkeypatch):
     for path in re.findall(r'(?:src|href)="([^":#{]+)"', page):
         assert (site / path).exists(), path
 
+    script = (site / "site.js").read_text("utf-8").split("const PHOTOS = [")[1].split("\n];")[0]
+    photos = re.findall(r'\["([\w-]+)", "', script)
+    assert len(photos) == 36 and all((site / "photos" / f"{name}.jpg").exists() for name in photos)
+    for path in re.findall(r"url\(([^)]+)\)", (site / "site.css").read_text("utf-8")):
+        assert (site / path).exists(), path
+
     media = json.loads((site / "demo" / "data.json").read_text("utf-8"))["media"]
     assert len(media) > 50
     assert all((site / "demo" / "thumbnail" / f"{item['id']}.jpg").exists() for item in media)
@@ -53,7 +59,7 @@ def test_privacy_page_matches_what_the_site_stores_and_loads(tmp_path):
     everything = "\n".join(code.values())
     assert set(re.findall(r"(?:local|session)Storage\.\w+\('?([\w-]+)", everything)) == {"reroll-demo"}
     assert "localStorage.setItem" not in everything
-    for word in ("document.cookie", "indexedDB", "sendBeacon", "XMLHttpRequest", "@import", "@font-face", "<iframe", "<style"):
+    for word in ("document.cookie", "indexedDB", "sendBeacon", "XMLHttpRequest", "@import", "<iframe", "<style"):
         assert word not in everything, word
     # Nothing is loaded from another website. Links that people choose to follow are fine.
     for path, text in code.items():

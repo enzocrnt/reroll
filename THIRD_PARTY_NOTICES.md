@@ -25,3 +25,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+The website uses these fonts under the SIL Open Font License 1.1. Each license is in `site/fonts`.
+
+- Bricolage Grotesque, © 2022 The Bricolage Grotesque Project Authors
+- Hanken Grotesk, © 2021 The Hanken Grotesk Project Authors
+- Shadows Into Light, © 2010 Kimberly Geswein
