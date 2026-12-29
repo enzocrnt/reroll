@@ -57,6 +57,11 @@ class Page:
     def wait(self, check):
         return WebDriverWait(self.driver, 15, 0.05, [StaleElementReferenceException]).until(lambda _: check())
 
+    def settle(self):
+        """Wait for new photos and for animations to finish, except ones that never end."""
+        self.wait(lambda: self.driver.execute_script("""return !document.querySelector('#grid')?.inert
+            && document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity)"""))
+
     def go(self, name):
         self.click(f"[data-go={name}]")
 
@@ -90,6 +95,7 @@ class Page:
 
     def month(self):
         self.click("#periods button:nth-child(3)")
+        self.settle()
         self.wait(lambda: len(self.names()) == 20)
 
 
@@ -195,6 +201,7 @@ def test_save_then_view_queue_and_write_a_caption(page):
     assert page.previewed("queue") == saved[0]
     box = page.one("#caption")
     box.send_keys("\nHello #dump")
+    page.settle()
     assert page.one("#queuePreview .post-caption").text.endswith("Hello #dump")
     page.go("create")
     page.go("queue")
@@ -220,6 +227,7 @@ def test_typing_survives_a_slow_refresh(page):
 
 def test_edit_a_queued_batch(page):
     def color(css):
+        page.settle()
         return page.one(css).value_of_css_property("background-color")
 
     violet = color("#rerollButton")
@@ -393,8 +401,10 @@ def test_calendar_and_large_view(page):
     page.wait(lambda: len(page.all("#calendarMonth .day img")) == len(page.all("#calendarMonth .has-files")))
     page.click("#wholeMonth")
     page.wait(lambda: page.one("#periodLabel").text == "July 2024")
+    page.settle()
     ActionChains(page.driver).move_to_element(page.one(".grid li:nth-child(4)")).perform()
     page.click(".grid li:nth-child(4) .enlarge-tile")
+    page.settle()
     assert page.one("#viewerName").text == f"4 of {len(page.names())} · {page.names()[3]}"
     page.one("#viewer").send_keys(Keys.ARROW_RIGHT)
     assert page.one("#viewerName").text.startswith("5 of")
@@ -426,6 +436,7 @@ def test_text_is_readable_in_both_themes(page):
         for name in ("settings", "create", "queue", "posted", "calendar"):
             page.go(name)
             page.wait(page.one(f"[data-page={name}]").is_displayed)
+            page.settle()
             assert page.driver.execute_script(LOW_CONTRAST) == [], (theme, name)
 
 
@@ -436,6 +447,7 @@ def test_website_is_readable_and_fits(page, name, width):
     page.driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", size)
     try:
         page.driver.get(page.driver.address.replace("demo/", name))
+        page.settle()
         assert page.driver.execute_script(LOW_CONTRAST) == []
         assert page.driver.execute_script("return document.documentElement.scrollWidth <= innerWidth")
         page.one("body").send_keys(Keys.TAB)
