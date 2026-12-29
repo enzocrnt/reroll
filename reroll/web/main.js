@@ -5,7 +5,7 @@ import { startCalendar } from './calendar.js';
 import { refreshPeriod, resetCreate, startCreate } from './create.js';
 import { startPosted } from './posted.js';
 import { loadBatches, startQueue, watchUpload } from './queue.js';
-import { applyTheme, openFolders, renderSettings, startSettings } from './settings.js';
+import { applyAnimations, applyTheme, openFolders, renderSettings, startSettings } from './settings.js';
 
 let scanTimer = null;
 
@@ -60,6 +60,7 @@ async function load() {
     app.preferences = app.state.preferences;
     app.calendar = {};
     applyTheme();
+    applyAnimations();
     renderState();
     resetCreate();
     document.documentElement.classList.remove('loading');

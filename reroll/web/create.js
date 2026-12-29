@@ -1,9 +1,10 @@
 /* The Create page: choose a period, lock, reroll and reorder photos, and edit queued batches. */
 
 import {
-    $, app, batchItems, call, closeOnOutsideClick, confirmAction, el, files, fillSelect, handle, icon, isShowing, on, options, pages, remember,
+    $, app, batchItems, call, closeOnOutsideClick, confirmAction, el, fileUrl, files, fillSelect, handle, icon, isShowing, on, options, pages, remember,
     showPage, thumbnail, toast, SHORT_MONTHS,
 } from './common.js';
+import { animateGrid, animateLock, animateReorder, bumpCount, flyToQueue, loaded, nudgeLocks, rollDie, takeTiles } from './motion.js';
 import { PERIODS, batchName, caption, daysIn, label, startOf, step, today } from './periods.js';
 import { choosePeriod } from './picker.js';
 import { createPreview, openViewer } from './preview.js';
@@ -33,11 +34,14 @@ export async function refreshPeriod() {
         deck = [];
     }
     render();
-    if (period && !deck.length && !editing) await pick();
+    if (period && !deck.length && !editing) await pick({ type: 'travel' });
 }
 
 export async function setPeriod(newPeriod) {
     if (!newPeriod) return;
+    const [before] = period?.days || [];
+    const [after] = newPeriod.days;
+    const direction = !before || !after || before === after ? 0 : after > before ? 1 : -1;
     period = newPeriod;
     if (period.kind === 'day') [anchor] = period.days;
     if (editing) {  // Only changes where the next reroll takes photos from.
@@ -46,9 +50,17 @@ export async function setPeriod(newPeriod) {
     }
     deck = [];
     past = [];
-    render();
+    renderPeriod();  // The old photos stay until the new ones are ready.
     remember({ period }).catch(() => {});
-    await pick();
+    $('grid').inert = $('saveButton').disabled = true;
+    const picking = pick({ type: 'travel', direction });
+    const request = latestPick;
+    try {
+        await picking;
+    } finally {
+        $('grid').inert = false;
+        if (request === latestPick && !deck.length) render();  // It failed, so don't leave the old photos.
+    }
 }
 
 async function changeKind(kind) {
@@ -87,7 +99,7 @@ function keepForUndo() {
 }
 
 /** Fill the deck with random files. Locked files keep their place. */
-async function pick() {
+async function pick(how = { type: 'swap' }) {
     if (!period) return;
     const request = ++latestPick;
     const kind = $('kindSelect').value;
@@ -101,6 +113,7 @@ async function pick() {
             include_posted: includePosted, spread, editing: editing?.batch.key ?? null,
             avoid_ids: deck.filter(item => !item.locked).map(item => item.id),
         });
+    await loaded(found.filter(item => item.kind === 'photo').map(item => fileUrl('thumbnail', item)));
     if (request !== latestPick) return;  // A newer date or reroll replaced this one.
 
     const picked = found.map(item => ({ ...item, locked: false }));
@@ -109,16 +122,18 @@ async function pick() {
     if (oldest && !editing) picked.sort((one, other) => one.takenAt.localeCompare(other.takenAt));
     keepForUndo();
     deck = picked;
-    render();
+    render(null, how);
 }
 
 async function reroll() {
     const size = Number($('countSelect').value);
     if (deck.length >= size && deck.every(item => item.locked)) {
+        nudgeLocks($('grid'));
         toast('Every photo is locked. Tap the ones you want to replace first.');
         return;
     }
-    await pick();
+    rollDie($('rerollButton'));
+    await pick({ type: 'dice' });
 }
 
 function undo() {
@@ -127,14 +142,15 @@ function undo() {
     latestPick++;
     deck = last.deck;
     $('countSelect').value = last.count;
-    render();
+    render(null, { type: 'dice' });
 }
 
-function move(from, to) {
+function move(from, to, dragged = false) {
     if (to < 0 || to >= deck.length || from === to) return;
     keepForUndo();
     deck.splice(to, 0, deck.splice(from, 1)[0]);
-    render(to);
+    if (dragged) animateReorder($('grid'), deck[to].id, () => render(to));
+    else render(to);  // Keyboard moves are instant.
 }
 
 function emptyMessage() {
@@ -152,10 +168,18 @@ function emptyMessage() {
         : 'Everything here is posted or in your queue. To use posted photos again, turn on “Include posted” in Options.';
 }
 
-function render(focusPosition = null) {
+function render(focusPosition = null, how = null) {
     renderPeriod();
     const grid = $('grid');
+    const before = how ? takeTiles(grid) : [];
     grid.replaceChildren(...deck.map(createTile));
+    renderDetails();
+    if (how) animateGrid(grid, before, how);
+    if (focusPosition !== null) grid.children[focusPosition]?.firstChild.focus();
+}
+
+/** Everything around the photos. */
+function renderDetails() {
     $('gridMessage').hidden = deck.length > 0;
     $('gridMessage').textContent = deck.length ? '' : emptyMessage();
     $('gridFooter').hidden = !deck.length;
@@ -180,7 +204,6 @@ function render(focusPosition = null) {
     if (editing) $('editTitle').textContent = `Editing “${batchName(editing.batch)}” from your queue`;
     renderPreview();
     fitGrid();
-    if (focusPosition !== null) grid.children[focusPosition]?.firstChild.focus();
 }
 
 function renderPreview() {
@@ -224,7 +247,7 @@ function createTile(item, position) {
     // The words shown on the tile come first, so speech control can find it by them.
     const shown = [position + 1, date, item.locked && 'Locked'].filter(Boolean).join(' ');
     const tile = el('button', {
-        type: 'button', className: 'tile' + (item.locked ? ' locked' : ''), draggable: true, title: item.name,
+        'data-id': item.id, type: 'button', className: 'tile' + (item.locked ? ' locked' : ''), draggable: true, title: item.name,
         'aria-pressed': item.locked, 'aria-label': `${shown}, ${item.name}, ${item.kind}. Lock`,
     }, media, badge('position', String(position + 1)), ' ');
     if (date) tile.append(badge('date', date), ' ');
@@ -241,7 +264,12 @@ function createTile(item, position) {
 
     tile.addEventListener('click', () => {
         item.locked = !item.locked;
-        render(position);
+        // Only this tile is redrawn, so the others finish moving.
+        const fresh = createTile(item, position);
+        tile.closest('li').replaceWith(fresh);
+        renderDetails();
+        fresh.firstChild.focus();
+        if (item.locked) animateLock(fresh.firstChild);
     });
     tile.addEventListener('keydown', event => {
         const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -263,7 +291,7 @@ function createTile(item, position) {
     tile.addEventListener('dragleave', () => tile.classList.remove('drop-target'));
     tile.addEventListener('drop', event => {
         event.preventDefault();
-        if (dragFrom !== null) move(dragFrom, position);
+        if (dragFrom !== null) move(dragFrom, position, true);
     });
     const enlarge = el('button', { type: 'button', className: 'enlarge-tile', 'aria-label': `View photo ${position + 1} large`,
         title: 'View large', onclick: () => openViewer(deck, position, move) }, icon('expand'));
@@ -287,12 +315,15 @@ async function save() {
             return;
         }
         const batch = await call('create_batch', ids, caption(period, app.calendar), period, shape);
-        document.dispatchEvent(new CustomEvent('batches-changed'));
+        flyToQueue($('grid')).then(() => {
+            document.dispatchEvent(new CustomEvent('batches-changed'));
+            setTimeout(bumpCount, 30);  // After the new count is shown.
+        });
         showSaved(batch);
         const next = period.kind === 'day' && step(period, 1, app.calendar);
         await setPeriod(next || period);
     } finally {
-        render();
+        renderDetails();
     }
 }
 

@@ -1,5 +1,6 @@
 /* A month of days with file counts, shared by the date picker and the Calendar page. */
 
+import { animateMonth } from './motion.js';
 import { MONTHS, app, el, files, fillSelect, icon, pad } from './common.js';
 
 /**
@@ -44,9 +45,12 @@ export function drawMonth(container, month, { stateOf, onDay, onMonth, anyDay = 
 
     const back = arrow(-1, 'Previous month with photos', 'left');
     const forward = arrow(1, 'Next month with photos', 'right');
+    const shown = container.dataset.month;
+    container.dataset.month = month;
     container.replaceChildren(
         page ? el('div', { className: 'page-head' }, monthSelect, yearSelect, el('span', { className: 'turn' }, back, forward))
             : el('div', { className: 'month-header' }, back, monthSelect, yearSelect, forward),
         el('div', { className: 'month' }, ...['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
             .map(name => el('span', { className: 'weekday muted' }, name)), ...cells));
+    if (shown && shown !== month && container.offsetWidth) animateMonth(container.lastChild, month > shown ? 1 : -1);
 }

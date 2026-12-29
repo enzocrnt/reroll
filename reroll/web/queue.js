@@ -3,6 +3,7 @@
 import {
     $, app, batchItems, call, confirmAction, el, files, handle, icon, isShowing, pages, shapeName, showPage, toast,
 } from './common.js';
+import { animateCards } from './motion.js';
 import { openAdjust, startAdjust } from './adjust.js';
 import { editBatch } from './create.js';
 import { croppedThumbnail } from './crop.js';
@@ -44,7 +45,7 @@ function render(restart = true) {
     if (!opened()) openKey = batches[0]?.key || '';
     $('queueTotal').textContent = batches.length ? `${batches.length} waiting` : '';
     $('queueMessage').hidden = batches.length > 0;
-    $('queueList').replaceChildren(...batches.map(createCard));
+    animateCards($('queueList'), () => $('queueList').replaceChildren(...batches.map(createCard)));
     showPreview(restart);
 }
 
