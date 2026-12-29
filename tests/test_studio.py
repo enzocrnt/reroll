@@ -1,8 +1,10 @@
 import os
 import time
+from pathlib import Path
 
 import pytest
 
+from reroll.demo import create_demo_folders
 from reroll.studio import Studio, StudioError
 
 
@@ -179,3 +181,12 @@ def test_a_photo_that_cannot_be_cropped_stops_the_post(studio, monkeypatch):
     app.start_upload(batch["key"])
     wait_until(lambda: not app.upload_status()["running"])
     assert not called and app.upload_status()["result"] == "failed" and app.batches()[0]["status"] == "staged"
+
+
+def test_sample_photos_do_not_repeat_a_picture_on_the_same_day(tmp_path):
+    source, _ = create_demo_folders(tmp_path)
+    days = {}
+    for path in Path(source).glob("IMG_*.jpg"):
+        days.setdefault(path.name[4:12], []).append(path.read_bytes())
+    assert sum(map(len, days.values())) == 120
+    assert all(len(set(pictures)) == len(pictures) for pictures in days.values())

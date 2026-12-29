@@ -392,7 +392,7 @@ def main():
 def run():
     parser = argparse.ArgumentParser(prog="reroll", description="Prepare and post Instagram photo dumps.")
     parser.add_argument("command", nargs="?", choices=["shortcut"], help="shortcut: add a Reroll icon (Windows)")
-    parser.add_argument("--demo", action="store_true", help="try the app with generated photos; uploading is off")
+    parser.add_argument("--demo", action="store_true", help="try the app with illustrated photos; uploading is off")
     parser.add_argument("--port", type=int, default=0, help="port to use (default: any free port)")
     parser.add_argument("--no-window", action="store_true", help="start without opening a window")
     options = parser.parse_args()

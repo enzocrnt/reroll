@@ -21,7 +21,7 @@ reroll = "reroll.app:main"
 packages = ["reroll"]
 
 [tool.setuptools.package-data]
-reroll = ["web/*", "reroll.ico"]
+reroll = ["web/*", "samples/*", "reroll.ico"]
 
 [tool.setuptools.dynamic]
 version = { attr = "reroll.__version__" }

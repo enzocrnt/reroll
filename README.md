@@ -38,7 +38,7 @@ python -m reroll shortcut
 
 The second command puts a Reroll icon on your Windows desktop and in the Start menu, so you can open it without a terminal.
 
-To try it with sample photos first, run `python -m reroll --demo`. Demo mode uses generated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
+To try it with sample photos first, run `python -m reroll --demo`. Demo mode uses illustrated photos and can't post anything. On macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
 
 To work on the code instead:
 
