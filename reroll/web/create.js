@@ -7,6 +7,7 @@ import {
 import { PERIODS, batchName, caption, daysIn, label, startOf, step, today } from './periods.js';
 import { choosePeriod } from './picker.js';
 import { createPreview, openViewer } from './preview.js';
+import { arrange } from './rows.js';
 
 let period = null;
 let deck = [];            // [{ id, name, kind, takenAt, locked }]
@@ -179,7 +180,7 @@ function render(focusPosition = null) {
     $('editBanner').hidden = !editing;
     if (editing) $('editTitle').textContent = `Editing “${batchName(editing.batch)}” from your queue`;
     renderPreview();
-    fitGrid();
+    layOut();
     if (focusPosition !== null) grid.children[focusPosition]?.firstChild.focus();
 }
 
@@ -197,29 +198,51 @@ function shortDate(takenAt) {
     return `${SHORT_MONTHS[month - 1]} ${day}` + (['all', 'anniversary'].includes(period?.kind) ? `, ${year}` : '');
 }
 
-/** In large windows, choose the columns and tile size that fill the card with this many photos. */
-function fitGrid() {
-    const grid = $('grid');
-    const { clientWidth: width, clientHeight: height } = grid;
-    if (!deck.length || !width || !height) return;
-    const gap = parseFloat(getComputedStyle(grid).columnGap);
-    let best = { area: 0 };
-    for (let columns = 1; columns <= deck.length; columns++) {
-        const rows = Math.ceil(deck.length / columns);
-        const across = (width - gap * (columns - 1)) / columns;
-        const down = (height - gap * (rows - 1)) / rows;
-        const tileWidth = Math.floor(Math.min(across, down * 1.3));  // Close to square, so little is cropped.
-        const tileHeight = Math.floor(Math.min(down, across * 1.3));
-        if (tileWidth * tileHeight > best.area) best = { area: tileWidth * tileHeight, columns, tileWidth, tileHeight };
-    }
-    grid.style.setProperty('--columns', best.columns);
-    grid.style.setProperty('--tile-width', `${best.tileWidth}px`);
-    grid.style.setProperty('--tile-height', `${best.tileHeight}px`);
+const GAP = 6;
+const WAIT = 1000;              // The longest that new photos stay hidden while their shapes load.
+const phone = matchMedia('(max-width: 820px)');
+const ratios = new Map();       // Each photo's width divided by its height, once it has loaded.
+let measuring = null;
+
+const ratioKey = item => `${item.batch || ''}/${item.id}`;
+
+/** Remember a photo's shape when it loads. Very long photos are cropped a little. */
+function measure(item, media) {
+    if (ratios.has(ratioKey(item))) return;
+    const save = ratio => {
+        ratios.set(ratioKey(item), Math.min(2.2, Math.max(0.5, ratio || 1)));
+        if (deck.every(entry => ratios.has(ratioKey(entry)))) layOut();
+    };
+    media.addEventListener(item.kind === 'video' ? 'loadedmetadata' : 'load', () =>
+        save((media.naturalWidth || media.videoWidth) / (media.naturalHeight || media.videoHeight)));
+    media.addEventListener('error', () => save(1));
 }
-new ResizeObserver(fitGrid).observe($('grid'));
+
+/** Show the set in rows. New photos appear together once their shapes are known, so nothing jumps around. */
+function layOut() {
+    const grid = $('grid');
+    clearTimeout(measuring);
+    const ready = deck.every(item => ratios.has(ratioKey(item)));
+    grid.classList.toggle('measuring', !ready);
+    if (!ready) measuring = setTimeout(() => grid.classList.remove('measuring'), WAIT);
+    placeTiles();
+}
+
+function placeTiles() {
+    const grid = $('grid');
+    const { clientWidth: width, clientHeight } = grid;
+    if (!deck.length || !width || grid.children.length !== deck.length) return;
+    const { height, boxes } = arrange(deck.map(item => ratios.get(ratioKey(item)) || 1), width, phone.matches ? 0 : clientHeight, GAP);
+    grid.style.height = phone.matches ? `${height}px` : '';
+    boxes.forEach((box, index) => {
+        for (const [name, value] of Object.entries(box)) grid.children[index].style[name] = `${value}px`;
+    });
+}
+new ResizeObserver(placeTiles).observe($('grid'));
 
 function createTile(item, position) {
     const media = thumbnail(item);
+    measure(item, media);
     const date = item.takenAt && options().dates ? shortDate(item.takenAt) : '';
     // The words shown on the tile come first, so speech control can find it by them.
     const shown = [position + 1, date, item.locked && 'Locked'].filter(Boolean).join(' ');
