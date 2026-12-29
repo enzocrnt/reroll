@@ -2,7 +2,11 @@
 
 Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are described on the [Releases page](https://github.com/enzocrnt/reroll/releases).
 
-## Unreleased
+## v3.2.0 - Crop, Rotate & a Calmer Look
+
+*Released 2026-12-30*
+
+**[Try the online demo](https://enzocrnt.github.io/reroll/demo/)** · **[Website](https://enzocrnt.github.io/reroll/)**
 
 ### Highlights
 
@@ -21,6 +25,17 @@ Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are
 - Each batch in the queue has its own card
 - The post preview stays centered beside your photos on every page
 - Reroll is now the last button on Create, after Undo and Save to queue
+
+### Install or update
+
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). Posting also needs Google Chrome. Close Reroll first if it's open, then in PowerShell:
+
+```powershell
+python -m pip install --upgrade "reroll @ git+https://github.com/enzocrnt/reroll@v3.2.0"
+python -m reroll shortcut
+```
+
+For macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
 
 ### Known limits
 
