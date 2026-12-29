@@ -290,7 +290,9 @@ def test_crop_and_rotate(page):
     assert not page.one("#adjustReset").is_enabled()
 
     # Typing an exact angle, and dragging outside the frame, both rotate.
-    page.one("#adjustDegrees").send_keys(Keys.CONTROL + "a" + Keys.NULL + "12")
+    # Select with a script, because the select-all shortcut is different on a Mac.
+    page.driver.execute_script("const d = document.querySelector('#adjustDegrees'); d.focus(); d.select()")
+    page.one("#adjustDegrees").send_keys("12")
     assert turned() == "rotate(12deg)"
     side = round(box["width"] / 2 + 60)
     drag((side, 0), (side, 40))
