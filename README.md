@@ -1,7 +1,7 @@
 <p align="center"><img src="reroll/web/icon.svg" alt="" width="84"></p>
 <h1 align="center">Reroll</h1>
-<p align="center"><b>Years of photos. One good dump at a time.</b><br>
-Reroll finds everything you shot on a day, a trip or a whole year, deals you a set of 20, and posts it to Instagram as a carousel.</p>
+<p align="center"><b>Still picking photos? Just reroll.</b><br>
+You took hundreds of photos, and now you can't decide which ones to post. Reroll is a free app that picks for you. Choose a day, a trip or a whole year, and it pulls up to 20 at random from your own folders. Keep the ones you like, reroll the rest, and post them to Instagram as a carousel.</p>
 <p align="center"><a href="https://enzocrnt.github.io/reroll/demo/"><b>Try the online demo</b></a> · <a href="https://enzocrnt.github.io/reroll/">Website</a> · <a href="#install">Install</a></p>
 
 ![Reroll showing 20 sample photos from June 2024 beside a preview of the Instagram post](docs/choose.jpg)
