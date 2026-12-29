@@ -254,7 +254,7 @@ def test_large_windows_are_filled(page, width, height):
                     const { width, height } = li.getBoundingClientRect();
                     return Math.abs(width - box('.grid li').width) > 1 || Math.abs(width - height) > 1;
                 });
-                return [box('#createLayout').bottom, Math.abs((box('#createPreview .post-header').top + box('#createPreview .shapes').bottom) / 2 - middle('.deck')) + Math.abs(box('#createPreview').height - box('.deck').height),
+                return [box('#createLayout').bottom, Math.abs((box('#createPreview .post-header').top + box('#createPreview .shapes').bottom) / 2 - middle('.deck')),
                     Math.min(...tiles.map(li => li.getBoundingClientRect().top)) - box('.grid').top,
                     Math.max(...tiles.map(li => li.getBoundingClientRect().bottom)), box('#gridFooter').top, uneven.length,
                     root.scrollHeight > innerHeight + 1 || root.scrollWidth > innerWidth];""")

@@ -224,8 +224,8 @@ li:hover .enlarge-tile, .enlarge-tile:focus-visible { opacity: 1; }
 .unavailable { display: grid; place-items: center; height: 100%; padding: 24px 8px; overflow-wrap: anywhere; text-align: center; }
 
 /* Instagram preview */
-#createPreview { position: static; justify-content: center; padding: 14px; }
-#createPreview .frame { flex: none; margin: 0 -14px; border-radius: 0; }
+#createPreview { position: static; align-self: center; }
+#createPreview .frame { flex: none; margin: 0 -18px; border-radius: 0; }
 .post-header { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
 .post-header .icon { width: 26px; height: 26px; }
 .frame { position: relative; border-radius: 6px;  /* Unlike hidden, it can never be scrolled between photos. */ overflow: clip; background: #000; color: #ddd; touch-action: pan-y; user-select: none; }
