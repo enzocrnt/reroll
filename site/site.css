@@ -1,6 +1,6 @@
 :root {
-  --bg: #08060e; --panel: #120e1e; --panel-2: #1b1530; --line: #292040; --line-2: #3d315e;
-  --text: #f3f0fb; --muted: #a59dbd; --purple: #5b2bd9; --accent: #a98cff;
+  --bg: #121214; --panel: #18181b; --panel-2: #242428; --line: #2c2c31; --line-2: #3a3a41;
+  --text: #f4f4f6; --muted: #a3a3ad; --purple: #8a63ff; --on-purple: #0e0720; --accent: #b39bff;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --mono: "Cascadia Code", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -10,12 +10,8 @@
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 84px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
-body::before {
-  content: ""; position: fixed; inset: -20% -10% auto; height: 80vh; z-index: -1; pointer-events: none;
-  background: radial-gradient(50% 60% at 50% 0%, rgba(122, 76, 255, 0.24), transparent 70%);
-}
 a { color: var(--accent); }
-.skip { position: absolute; left: 12px; top: -80px; z-index: 11; padding: 10px 16px; border-radius: 10px; background: var(--purple); color: #fff; }
+.skip { position: absolute; left: 12px; top: -80px; z-index: 11; padding: 10px 16px; border-radius: 10px; background: var(--purple); color: var(--on-purple); }
 .skip:focus { top: 12px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main:focus { outline: none; }
@@ -23,7 +19,7 @@ main:focus { outline: none; }
 code { font: 0.9em var(--mono); background: rgba(255, 255, 255, 0.06); padding: 1px 6px; border-radius: 6px; }
 
 .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 14px clamp(18px, 4vw, 48px); background: rgba(8, 6, 14, 0.8); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  padding: 14px clamp(18px, 4vw, 48px); background: rgba(18, 18, 20, 0.88); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font: 600 20px var(--display); }
 .top nav { display: flex; gap: clamp(12px, 3vw, 28px); }
 .top nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
@@ -41,16 +37,17 @@ h2 { font-size: clamp(28px, 4vw, 38px); text-align: center; margin-bottom: 36px;
 .lede b { color: var(--text); font-weight: 600; }
 .ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
 .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 12px; border: 1px solid var(--line-2);
-  color: var(--text); text-decoration: none; font-weight: 600; transition: transform 0.15s, background 0.15s, border-color 0.15s; }
-.btn:hover { transform: translateY(-1px); border-color: #6a5a96; background: rgba(255, 255, 255, 0.03); }
-.btn.primary { background: var(--purple); border-color: var(--purple); box-shadow: 0 10px 30px rgba(91, 43, 217, 0.4); }
-.btn.primary:hover { background: #6a3be8; }
+  color: var(--text); text-decoration: none; font-weight: 600; transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
+.btn:hover { background: var(--panel-2); }
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--purple); border-color: var(--purple); color: var(--on-purple); }
+.btn.primary:hover { background: #9b79ff; }
 .small { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
 
-.shot { margin: 48px 0 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2);
-  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.02); }
+.shot { margin: 48px 0 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); }
 .shot img { display: block; width: 100%; height: auto; }
 .small-shot { margin-top: 40px; }
+.shot figcaption { padding: 14px 20px; border-top: 1px solid var(--line-2); background: var(--panel); color: var(--muted); font-size: 15px; text-align: center; }
 
 .problem p { max-width: 760px; margin: 0 auto; text-align: center; font: 400 clamp(19px, 2.4vw, 24px)/1.5 var(--display); color: var(--muted); }
 .problem em { color: var(--text); font-style: normal; }
@@ -69,14 +66,14 @@ h2 { font-size: clamp(28px, 4vw, 38px); text-align: center; margin-bottom: 36px;
 .install ol { max-width: 760px; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .install li { counter-increment: step; position: relative; padding: 20px 22px 20px 64px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 .install li::before { content: counter(step); position: absolute; left: 20px; top: 19px; display: grid; place-items: center; width: 28px; height: 28px;
-  border-radius: 50%; background: var(--purple); font: 600 14px var(--display); }
-.cmd { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: #0a0713; border: 1px solid var(--line-2); }
+  border-radius: 50%; background: var(--purple); color: var(--on-purple); font: 600 14px var(--display); }
+.cmd { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: #0c0c0e; border: 1px solid var(--line-2); }
 .cmd code { flex: 1; min-width: 0; padding: 0; background: none; overflow-wrap: anywhere; }
 .cmd button { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: 600 13px var(--font); cursor: pointer; }
 .cmd button:hover { border-color: var(--purple); }
 .os { display: flex; justify-content: center; gap: 4px; width: max-content; margin: -12px auto 22px; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .os button { height: 36px; padding: 0 16px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 600 14px var(--font); cursor: pointer; }
-.os button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.os button[aria-pressed="true"] { background: var(--purple); color: var(--on-purple); }
 .hint { display: block; margin-top: 8px; color: var(--muted); font-size: 14px; }
 .note { max-width: 760px; margin: 22px auto 0; color: var(--muted); font-size: 15px; text-align: center; }
 
