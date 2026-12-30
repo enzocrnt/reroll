@@ -104,12 +104,14 @@
 
         <section class="page" data-page="queue" aria-labelledby="queueTitle" hidden>
             <div class="two" id="queueLayout">
-                <div>
+                <div class="queue-column">
                     <div class="page-head"><h2 id="queueTitle">Queue</h2><span class="muted small" id="queueTotal"></span></div>
-                    <div id="queueList"></div>
-                    <div class="empty" id="queueMessage">
-                        <p>Nothing is waiting. Choose photos and save them to your queue.</p>
-                        <button class="button primary" id="queueCreate" type="button"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>Create a set</button>
+                    <div class="queue-cards">
+                        <div id="queueList"></div>
+                        <div class="empty" id="queueMessage">
+                            <p>Nothing is waiting. Choose photos and save them to your queue.</p>
+                            <button class="button primary" id="queueCreate" type="button"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>Create a set</button>
+                        </div>
                     </div>
                 </div>
                 <div class="preview-column"><div class="post side" id="queuePreview"></div></div>
