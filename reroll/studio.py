@@ -39,6 +39,7 @@ class Studio:
         self._upload = upload
         self._lock = threading.Lock()
         self._scan_number = 0
+        self._missing = set()  # Files that already caused a scan, so one that stays missing can't repeat it.
         self._scan = {"running": False, "checked": 0, "error": "", "completed": 0, "finishedAt": ""}
         self._upload_status = {"running": False, "key": "", "message": "", "result": ""}
 
@@ -81,6 +82,15 @@ class Studio:
             number = self._scan_number
             self._scan.update(running=True, checked=0, error="")
         threading.Thread(target=self._run_scan, args=(number, self.config.source_dir), daemon=True).start()
+
+    def _scan_for(self, missing):
+        """Look for files that were moved or deleted since the last scan."""
+        with self._lock:
+            new = set(missing) - self._missing
+            if not new or self._scan["running"] or not os.path.isdir(self.config.source_dir):
+                return
+            self._missing |= new
+        self.start_scan()
 
     def _run_scan(self, number, source):
         def is_current():
@@ -147,8 +157,9 @@ class Studio:
     def pick(self, days, kind="all", count=MAX_BATCH_SIZE, exclude_ids=(), include_posted=False, include_queued=False, spread=False, editing=None, avoid_ids=()):
         """Pick random media from one day, several days, or every day (None).
 
-        This only reads the index, never the source folder. Files waiting in the queue are
-        left out, except those of the batch being edited, unless `include_queued` is set.
+        This reads the index, and only looks in the source folder to leave out files that are no
+        longer there. Files waiting in the queue are left out, except those of the batch being
+        edited, unless `include_queued` is set.
         """
         self._require_folders(destination=False)
         for day in [days] if isinstance(days, str) else days or ():
@@ -158,17 +169,43 @@ class Studio:
         used = set() if include_posted else self.history.all()
         if not include_queued and os.path.isdir(self.config.destination_dir):
             used |= self._batches().staged_fingerprints(except_key=editing)
-        items = self.index.pick(
-            self.config.source_dir,
-            days,
-            kind,
-            min(int(count), MAX_BATCH_SIZE),
-            exclude_ids,
-            skip=lambda item: fingerprint(item["name"], item["size"]) in used,
-            spread=spread,
-            avoid_ids=avoid_ids,
-        )
+
+        def choose(is_gone=lambda item: False):
+            return self.index.pick(
+                self.config.source_dir,
+                days,
+                kind,
+                min(int(count), MAX_BATCH_SIZE),
+                exclude_ids,
+                skip=lambda item: fingerprint(item["name"], item["size"]) in used or is_gone(item),
+                spread=spread,
+                avoid_ids=avoid_ids,
+            )
+
+        items = choose()
+        missing = [item["rel_path"] for item in items if not os.path.isfile(self._source_path(item))]
+        if missing:
+            self._scan_for(missing)
+            items = choose(self._gone_from_source())
         return [self._describe(item) for item in items]
+
+    def _source_path(self, item):
+        return os.path.join(self.config.source_dir, item["rel_path"])
+
+    def _gone_from_source(self):
+        """Return a check for missing files that lists each folder once, instead of looking up every file."""
+        names = {}
+
+        def is_gone(item):
+            folder = os.path.dirname(self._source_path(item))
+            if folder not in names:
+                try:
+                    names[folder] = set(os.listdir(folder))
+                except OSError:
+                    names[folder] = set()
+            return item["name"] not in names[folder]
+
+        return is_gone
 
     def _describe(self, item):
         hours = self.config.clock_corrections.get(item["camera"], 0)
@@ -186,14 +223,19 @@ class Studio:
     def media_file(self, media_id):
         """Return (source folder, relative path) for serving an original file."""
         item = self.index.get(self.config.source_dir, media_id)
+        if item and not os.path.isfile(self._source_path(item)):
+            self._scan_for([item["rel_path"]])
         return (self.config.source_dir, item["rel_path"]) if item else None
 
     def thumbnail(self, media_id, size=SMALL):
         item = self.index.get(self.config.source_dir, media_id)
         if not item or item["kind"] != "photo":
             return None
-        source = os.path.join(self.config.source_dir, item["rel_path"])
-        return thumbnail(self.thumbnail_dir, source, f"{item['id']}_{item['mtime_ns']}", size)
+        try:
+            return thumbnail(self.thumbnail_dir, self._source_path(item), f"{item['id']}_{item['mtime_ns']}", size)
+        except FileNotFoundError:
+            self._scan_for([item["rel_path"]])
+            raise
 
     def batch_file(self, key, name):
         return self._batches().media_file(key, name)

@@ -55,6 +55,15 @@ function watchScan() {
     handle(check)();
 }
 
+/** Python looks for moved files by itself. Show them once it's done. */
+async function followScan() {
+    if (app.scan.running) return;
+    const scan = await call('get_scan_status');
+    if (app.scan.running || (!scan.running && scan.completed === app.scan.completed)) return;
+    app.scan = scan;
+    watchScan();
+}
+
 async function load() {
     app.state = await call('get_state');
     app.preferences = app.state.preferences;
@@ -79,6 +88,7 @@ async function start() {
     startPosted();
     startCalendar();
     startSettings(load, rescan);
+    document.addEventListener('file-missing', handle(followScan));
     on('reconnectButton', 'click', reconnect);
     for (const button of document.querySelectorAll('[data-go]')) {
         button.addEventListener('click', handle(() => showPage(button.dataset.go)));

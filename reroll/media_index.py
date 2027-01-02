@@ -71,7 +71,7 @@ class MediaIndex:
             db.close()
 
     def scan(self, source_dir, on_progress=None, cancelled=None):
-        """Bring the index up to date. Only new or changed files are read."""
+        """Bring the index up to date. Only new or changed files are read. Moved files keep their ID."""
         root = root_key(source_dir)
         if not os.path.isdir(source_dir):
             raise SourceUnavailable(source_dir)
@@ -84,7 +84,7 @@ class MediaIndex:
                 )
             }
 
-        seen, unreadable, pending = set(), [], []
+        seen, unreadable, pending, added = set(), [], [], {}
         checked = changed = 0
         for entry, rel_path in _walk(source_dir, unreadable):
             if cancelled and cancelled():
@@ -102,6 +102,8 @@ class MediaIndex:
                 continue
             if known.get(rel_path) == (stat.st_size, stat.st_mtime_ns):
                 continue
+            if rel_path not in known:
+                added[entry.name, stat.st_size, stat.st_mtime_ns] = rel_path
             taken = when_taken(entry.path, entry.name, stat.st_mtime, kind)
             recorded_at = taken.at.isoformat()
             pending.append(
@@ -117,13 +119,21 @@ class MediaIndex:
         # A drive unplugged mid-scan looks like an empty folder. Don't forget its files.
         if not os.path.isdir(source_dir) or "" in unreadable:
             raise SourceUnavailable(source_dir)
-        missing = [
-            (root, path)
-            for path in known.keys() - seen
-            if not any(path.startswith(folder + os.sep) for folder in unreadable)
-        ]
+        missing, moved = [], []
+        for path in known.keys() - seen:
+            if any(path.startswith(folder + os.sep) for folder in unreadable):
+                continue
+            new_path = added.pop((os.path.basename(path), *known[path]), None)
+            if new_path is None:
+                missing.append((root, path))
+            else:
+                moved.append((new_path, root, path))
         with self._connect() as db:
-            db.executemany("DELETE FROM media WHERE root = ? AND rel_path = ?", missing)
+            db.executemany(
+                "DELETE FROM media WHERE root = ? AND rel_path = ?",
+                missing + [(root, new_path) for new_path, _, _ in moved],
+            )
+            db.executemany("UPDATE media SET rel_path = ? WHERE root = ? AND rel_path = ?", moved)
         if on_progress:
             on_progress(checked)
         return {"checked": checked, "media": len(seen), "changed": changed, "removed": len(missing)}

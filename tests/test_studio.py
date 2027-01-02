@@ -190,3 +190,25 @@ def test_sample_photos_do_not_repeat_a_picture_on_the_same_day(tmp_path):
         days.setdefault(path.name[4:12], []).append(path.read_bytes())
     assert sum(map(len, days.values())) == 120
     assert all(len(set(pictures)) == len(pictures) for pictures in days.values())
+
+
+def test_moved_photos_are_found_again_without_a_rescan_by_hand(studio, tmp_path):
+    app = studio()
+    shown = app.pick("2024-01-01")
+    (tmp_path / "source" / "album").mkdir()
+    for photo in (tmp_path / "source").glob("*.jpg"):
+        photo.rename(photo.parent / "album" / photo.name)
+    assert app.pick("2024-01-01") == []  # Nothing that can't be shown.
+    wait_until(lambda: not app.scan_status()["running"])
+    assert all(os.path.isfile(app.thumbnail(item["id"])) for item in shown)
+    assert len(app.pick("2024-01-01")) == 5
+
+
+def test_deleted_photo_is_replaced_and_scans_only_once(studio, tmp_path):
+    app = studio()
+    (tmp_path / "source" / "IMG_20240101_0.jpg").unlink()
+    assert len(app.pick("2024-01-01")) == 4
+    wait_until(lambda: not app.scan_status()["running"])
+    scans = app.scan_status()["completed"]
+    assert len(app.pick("2024-01-01")) == 4
+    assert app.scan_status()["completed"] == scans

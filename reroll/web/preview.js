@@ -13,8 +13,10 @@ export function largeMedia(item, playing) {
         return video;
     }
     const image = el('img', { alt: item.name, draggable: false, src: fileUrl('preview', item) });
-    image.addEventListener('error', () =>
-        image.replaceWith(el('span', { className: 'unavailable' }, `No preview: ${item.name}`)));
+    image.addEventListener('error', () => {
+        image.replaceWith(el('span', { className: 'unavailable' }, `No preview: ${item.name}`));
+        document.dispatchEvent(new CustomEvent('file-missing'));
+    });
     return image;
 }
 

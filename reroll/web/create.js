@@ -113,6 +113,7 @@ async function pick(how = { type: 'swap' }) {
             include_posted: includePosted, spread, editing: editing?.batch.key ?? null,
             avoid_ids: deck.filter(item => !item.locked).map(item => item.id),
         });
+    document.dispatchEvent(new CustomEvent('file-missing'));
     await loaded(found.filter(item => item.kind === 'photo').map(item => fileUrl('thumbnail', item)));
     if (request !== latestPick) return;  // A newer date or reroll replaced this one.
 

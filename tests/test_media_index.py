@@ -106,6 +106,26 @@ def test_rescan_only_processes_changes_and_keeps_ids(source, index, make_media):
     assert set(after) == {kept.name, "IMG_20240101_3.jpg"}
 
 
+def test_moved_files_keep_their_ids(source, index, make_media):
+    make_media(source / "old" / "IMG_20240101_1.jpg")
+    index.scan(source)
+    [before] = index.pick(source, "2024-01-01")
+    shutil.move(source / "old", source / "new")
+    result = index.scan(source)
+    [after] = index.pick(source, "2024-01-01")
+    assert result["removed"] == 0
+    assert after == {**before, "rel_path": os.path.join("new", "IMG_20240101_1.jpg")}
+
+
+def test_a_copy_is_not_mistaken_for_a_move(source, index, make_media):
+    photo = make_media(source / "old" / "IMG_20240101_1.jpg")
+    index.scan(source)
+    (source / "new").mkdir()
+    shutil.copy2(photo, source / "new")
+    index.scan(source)
+    assert len(index.pick(source, "2024-01-01")) == 2
+
+
 def test_disconnected_drive_does_not_erase_the_index(source, index, make_media):
     make_media(source / "IMG_20240101_1.jpg")
     index.scan(source)
@@ -155,7 +175,7 @@ def test_damaged_photo_falls_back_to_modified_date(source, index, make_media):
     assert index.calendar(source) == {today: 1}
 
 
-@pytest.mark.parametrize("extension", ["jpg", "png", "heic"])
+@pytest.mark.parametrize("extension", ["jpg", "png", "heic", "webp", "avif", "tif", "bmp", "jfif"])
 def test_thumbnails_are_small_cached_jpegs(tmp_path, extension):
     photo = tmp_path / f"large.{extension}"
     Image.new("RGB", (1600, 1200), "teal").save(photo)
@@ -165,6 +185,21 @@ def test_thumbnails_are_small_cached_jpegs(tmp_path, extension):
         assert max(image.size) == 480
     photo.unlink()
     assert thumbnail(str(tmp_path / "cache"), str(photo), "1_2") == path
+
+
+def test_photo_that_was_cut_off_still_has_a_preview(tmp_path):
+    photo = tmp_path / "cut.jpg"
+    Image.effect_noise((1600, 1200), 60).save(photo)
+    photo.write_bytes(photo.read_bytes()[: photo.stat().st_size // 2])
+    with Image.open(thumbnail(str(tmp_path / "cache"), str(photo), "1_1")) as image:
+        assert image.size == (480, 360)
+
+
+def test_16_bit_photo_keeps_its_brightness(tmp_path):
+    photo = tmp_path / "deep.png"
+    Image.new("I;16", (600, 600), 128 * 256).save(photo)
+    with Image.open(thumbnail(str(tmp_path / "cache"), str(photo), "1_1")) as image:
+        assert abs(image.getpixel((9, 9))[0] - 128) < 3
 
 
 def test_simultaneous_requests_for_one_thumbnail_all_succeed(tmp_path):
