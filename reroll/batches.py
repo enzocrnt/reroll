@@ -15,7 +15,7 @@ from PIL import Image, ImageOps
 
 from reroll import crop
 from reroll.history import fingerprint
-from reroll.media_types import HEIC_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension, kind_of
+from reroll.media_types import CONVERTED_EXTENSIONS, MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension, kind_of, to_rgb
 from reroll.recycle import CannotRecycle, recycle
 
 STAGED, UNCONFIRMED, POSTED = "staged", "unconfirmed", "posted"
@@ -300,12 +300,12 @@ class BatchStore:
 
 def _copy_for_upload(item, folder, position):
     stem, ext = os.path.splitext(item["name"])
-    if ext.lower() not in HEIC_EXTENSIONS:
+    if ext.lower() not in CONVERTED_EXTENSIONS:
         shutil.copy2(item["path"], os.path.join(folder, f"{position:02d}_{item['name']}"))
         return
     with Image.open(item["path"]) as image:
         icc_profile = image.info.get("icc_profile")
-        photo = ImageOps.exif_transpose(image).convert("RGB")
+        photo = to_rgb(ImageOps.exif_transpose(image))
     photo.save(
         os.path.join(folder, f"{position:02d}_{stem}.jpg"), "JPEG", quality=95, icc_profile=icc_profile
     )

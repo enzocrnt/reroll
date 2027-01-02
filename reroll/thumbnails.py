@@ -6,6 +6,8 @@ import threading
 
 from PIL import Image, ImageOps
 
+from reroll.media_types import to_rgb
+
 SMALL, LARGE = (480, 480), (1440, 1440)
 _ORIENTATION = 0x0112
 _MP_ENTRIES = 0xB002
@@ -29,7 +31,7 @@ def _create(source_path, target, size):
         orientation = image.getexif().get(_ORIENTATION)
         _use_embedded_preview(image, size)
         image.draft("RGB", size)  # Lets JPEGs decode at a reduced size, which is much faster.
-        preview = image.convert("RGB")
+        preview = to_rgb(image)
     preview.thumbnail(size)
     if orientation:
         # The embedded preview may not carry the rotation, so apply the main photo's.

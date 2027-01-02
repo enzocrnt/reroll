@@ -18,7 +18,7 @@ from selenium.common.exceptions import (
 from selenium.webdriver.common.by import By
 
 from reroll.activity import note
-from reroll.media_types import MAX_BATCH_SIZE, MEDIA_EXTENSIONS, extension
+from reroll.media_types import MAX_BATCH_SIZE, UPLOAD_EXTENSIONS, extension
 
 POSTED, FAILED, UNCONFIRMED = "posted", "failed", "unconfirmed"
 
@@ -86,7 +86,7 @@ class Timeouts:
 def check_upload(paths, caption):
     if not 1 <= len(paths) <= MAX_BATCH_SIZE:
         raise UploadError(f"Instagram accepts 1 to {MAX_BATCH_SIZE} files per post. This batch has {len(paths)}.")
-    unsupported = [os.path.basename(path) for path in paths if extension(path) not in MEDIA_EXTENSIONS]
+    unsupported = [os.path.basename(path) for path in paths if extension(path) not in UPLOAD_EXTENSIONS]
     if unsupported:
         raise UploadError(f"Instagram can't accept this file type: {unsupported[0]}")
     if len(caption) > MAX_CAPTION_LENGTH:

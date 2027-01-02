@@ -64,8 +64,9 @@ def test_missing_file_stops_the_batch(store, items):
     assert os.listdir(store.folder) == []
 
 
-def test_heic_becomes_jpeg(store, items):
-    batch = store.create("2024-01-01", items("photo.heic"))
+@pytest.mark.parametrize("extension", ["heic", "webp", "avif", "tif", "bmp", "jfif"])
+def test_other_formats_become_jpeg(store, items, extension):
+    batch = store.create("2024-01-01", items(f"photo.{extension}"))
     with Image.open(store.media_paths(batch["key"])[0]) as image:
         assert image.format == "JPEG"
 

@@ -23,7 +23,7 @@ def make_media():
     def make(path, day="2024-01-01", exif_day=None, color="navy", camera=None, time="12:00:00"):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".heic"}:
+        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".heic", ".webp", ".avif", ".tif", ".bmp", ".jfif"}:
             exif = Image.Exif()
             if exif_day:
                 exif.get_ifd(0x8769)[0x9003] = exif_day.replace("-", ":") + " " + time

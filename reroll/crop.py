@@ -9,6 +9,8 @@ import math
 
 from PIL import Image, ImageOps
 
+from reroll.media_types import to_rgb
+
 RATIOS = {"square": 1, "portrait": 0.8, "landscape": 16 / 9}
 TALLEST, WIDEST = 0.8, 1.91  # The limits of Instagram's own shapes.
 MAX_ANGLE, MAX_ZOOM = 45, 4
@@ -65,7 +67,7 @@ def render(path, target, adjust, ratio):
     """Save the adjusted photo as a JPEG."""
     with Image.open(path) as image:
         profile = image.info.get("icc_profile")
-        photo = ImageOps.exif_transpose(image).convert("RGB")
+        photo = to_rgb(ImageOps.exif_transpose(image))
     turn, x, y = adjust["turn"], adjust["x"], adjust["y"]
     if turn:
         photo = photo.transpose(_TURNS[turn])
