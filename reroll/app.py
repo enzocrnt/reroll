@@ -249,11 +249,21 @@ def say_running():
     return "yes"
 
 
+def _find_file(function, *args):
+    """Run slow work for a request. Other requests are answered meanwhile, and bottle would then mistake
+    theirs for this one: a photo could get another photo's "not changed" answer and show no preview."""
+    environ = bottle.request.environ
+    try:
+        return in_background(function, *args)
+    finally:
+        bottle.request.bind(environ)
+
+
 def _send_preview(function, *args):
     """Send a photo whole. Chrome may ask for the rest of a photo it stopped loading, and bottle
     answers that with an error when nothing is left, so partial requests are ignored."""
     try:
-        path = in_background(function, *args)
+        path = _find_file(function, *args)
     except Exception as error:  # Usually the photo is damaged or was moved after the last scan.
         note(f"[Preview] {type(error).__name__}: {error}")
         path = None
@@ -291,7 +301,7 @@ def serve_media(media_id):
 @bottle.route("/batch/<kind:re:thumbnail|preview|media>/<key>/<name>")
 def serve_batch_file(kind, key, name):
     if kind == "media":
-        return _send(in_background(studio.batch_file, key, name))
+        return _send(_find_file(studio.batch_file, key, name))
     return _send_preview(studio.batch_thumbnail, key, name, LARGE if kind == "preview" else SMALL)
 
 

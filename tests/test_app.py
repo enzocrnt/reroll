@@ -1,4 +1,5 @@
 import io
+from types import SimpleNamespace
 
 import bottle
 import pytest
@@ -102,3 +103,21 @@ def test_every_response_has_security_headers(batch):
         headers = {name.lower(): value for name, value in headers.items()}
         assert headers["x-frame-options"] == "DENY" and headers["x-content-type-options"] == "nosniff"
         assert "frame-ancestors 'none'" in headers["content-security-policy"]
+
+
+@pytest.mark.parametrize("send", ["preview", "media"])
+def test_a_photo_never_gets_the_answer_to_another_request(tmp_path, monkeypatch, send):
+    photo = tmp_path / "photo.jpg"
+    photo.write_bytes(b"photo")
+    later = "Fri, 01 Jan 2100 00:00:00 GMT"
+
+    def answer_another_request_meanwhile(function, *args):
+        bottle.request.bind({"REQUEST_METHOD": "GET", "HTTP_IF_MODIFIED_SINCE": later, "HTTP_RANGE": "bytes=1-2"})
+        return str(photo)
+
+    monkeypatch.setattr(app, "in_background", answer_another_request_meanwhile)
+    monkeypatch.setattr(app, "studio", SimpleNamespace(batch_file=None, batch_thumbnail=None))
+    bottle.request.bind({"REQUEST_METHOD": "GET"})
+    response = app.serve_batch_file(send, "key", "photo.jpg")
+    response.body.close()
+    assert response.status_code == 200
