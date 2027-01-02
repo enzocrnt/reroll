@@ -76,7 +76,7 @@ Your settings, photo index and Chrome session stay on your computer. The `databa
 
 ### Making rerolls fast
 
-The first version searched the whole photo folder on every reroll. Now a background scan builds an index, later scans only read new or changed files, and a reroll only queries the index.
+The first version searched the whole photo folder on every reroll. Now a background scan builds an index, later scans only read new or changed files, and a reroll only queries the index and checks that the chosen files are still there.
 
 | 20,000 generated files, internal drive | Time |
 | --- | ---: |
@@ -105,7 +105,7 @@ The uploader tests run real Chrome against a local stand-in page. They never con
 - Posting depends on Instagram's website in English. If Instagram changes its page, the selectors in `reroll/uploader.py` may need an update.
 - Instagram may restrict accounts that use automation. Use it at your own risk.
 - Choosing a photo shape depends on Instagram's crop control. If Reroll can't find it, it stops before sharing.
-- Supported files: JPEG, PNG, HEIC, MP4 and MOV.
+- Supported files: JPEG, PNG, HEIC, WebP, AVIF, TIFF, BMP, MP4 and MOV. Camera RAW files (ARW, NEF, CR2) are skipped.
 - Video dates come from the filename, Sony camera metadata, or the modified time. Metadata from other cameras isn't read yet.
 - A clock correction applies to all files from that camera, not to a range of dates.
 

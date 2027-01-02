@@ -2,6 +2,47 @@
 
 Reroll uses [semantic versioning](https://semver.org). Versions before 3.0.0 are described on the [Releases page](https://github.com/enzocrnt/reroll/releases).
 
+## v3.2.1 - Previews That Always Show
+
+*Released 2027-01-03*
+
+**[Try the online demo](https://enzocrnt.github.io/reroll/demo/)** · **[Website](https://enzocrnt.github.io/reroll/)**
+
+### Highlights
+
+- **No more random "No preview":** Photos no longer go missing when you reroll quickly
+- **Move your folders freely:** Reroll finds moved photos by itself, even while it's open
+- **More kinds of photos:** WebP, AVIF, TIFF, BMP and JFIF now work too
+
+### Added
+
+- WebP, AVIF, TIFF, BMP and JFIF photos, saved to the queue as JPEGs
+
+### Fixed
+
+- "No preview" on random photos when rerolling quickly. Requests for several photos at once could get mixed up
+- "No preview" on photos that were moved to another folder. Reroll now follows moved files, leaves out ones that are gone, and rescans by itself
+- "No preview" on photos cut off while copying, and on very large panoramas. A cut-off photo shows the part that's there
+- 16-bit grayscale photos no longer look white
+
+### Install or update
+
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads). Posting also needs Google Chrome. Close Reroll first if it's open, then in PowerShell:
+
+```powershell
+python -m pip install --upgrade "reroll @ git+https://github.com/enzocrnt/reroll@v3.2.1"
+python -m reroll shortcut
+```
+
+For macOS and Linux, see the [install steps on the website](https://enzocrnt.github.io/reroll/#install).
+
+### Known limits
+
+- Camera RAW files (such as ARW, NEF and CR2) and GIFs are skipped
+- The new photo types were tested with sample files, and have not been used in a real post yet
+- Videos can't be cropped or rotated
+- Posting works with Instagram in English, and Instagram may restrict accounts that use automation
+
 ## v3.2.0 - Crop, Rotate & a Calmer Look
 
 *Released 2026-12-30*
